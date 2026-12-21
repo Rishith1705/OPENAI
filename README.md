@@ -11,7 +11,7 @@ Food ordering for AI assistants. Twiggy is a food delivery app in 6 Indian citie
 
 ## Run it locally
 
-Needs Node 22 or later. No database setup is required: without `DATABASE_URL`, the server uses an embedded Postgres in `.data/`.
+Needs Node 22.18 or later. No database setup is required: without `DATABASE_URL`, the server uses an embedded Postgres in `.data/`.
 
 ```bash
 npm install

@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import express from "express";
 import type { Db } from "./db/client.ts";
 import { env } from "./env.ts";
@@ -15,10 +14,9 @@ export function createApp(db: Db) {
   if (env.NODE_ENV === "production") app.set("trust proxy", 1);
   app.use(express.json({ limit: "100kb" }));
 
-  app.get("/health", async (_req, res) => {
-    await db.execute(sql`select 1`);
-    res.json({ ok: true });
-  });
+  // No database query: hosts poll this every few seconds, which would keep a serverless database
+  // awake and restart a healthy server whenever the database has a brief problem.
+  app.get("/health", (_req, res) => void res.json({ ok: true }));
   app.use(mcpRoutes(db));
   app.use("/api", evalRoutes(db), authRoutes(db), commerceRoutes(db));
   app.use((_req, res) => {

@@ -5,9 +5,9 @@ import { env, REPO_ROOT } from "./env.ts";
 
 const { db, close } = await openDefaultDb();
 await seedIfEmpty(db, `${REPO_ROOT}data`);
-const server = createApp(db).listen(env.PORT, (err) => {
+const server = createApp(db).listen(env.PORT, env.HOST, (err) => {
   if (err) throw err;
-  console.log(`Twiggy server on http://localhost:${env.PORT}`);
+  console.log(`Twiggy server on http://${env.HOST}:${env.PORT}`);
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

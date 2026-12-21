@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "workspaces": [
     "apps/*"
@@ -13,6 +13,7 @@
     "start": "npm run start -w @twiggy/server",
     "seed": "npm run seed -w @twiggy/server",
     "test": "npm run test -w @twiggy/server",
-    "typecheck": "npm run typecheck -w @twiggy/server"
+    "typecheck": "npm run typecheck -w @twiggy/server",
+    "check:live": "npm run check:live -w @twiggy/server --"
   }
 }
