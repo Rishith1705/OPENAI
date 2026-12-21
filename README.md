@@ -9,6 +9,15 @@ Food ordering for AI assistants. Twiggy is a food delivery app in 6 Indian citie
 | Genie web agent | In progress |
 | Eval script and results | In progress |
 
+## Live server
+
+- Base URL: `https://twiggy-server.onrender.com`
+- MCP endpoint: `https://twiggy-server.onrender.com/mcp`
+
+Use these in place of `http://localhost:3000` in the examples below. The server runs on a free plan that sleeps when idle, so the first request after a break can take up to a minute.
+
+`npm run check:live -- https://twiggy-server.onrender.com` places and cancels a real test order there and checks the safety rules.
+
 ## Run it locally
 
 Needs Node 22.18 or later. No database setup is required: without `DATABASE_URL`, the server uses an embedded Postgres in `.data/`.
