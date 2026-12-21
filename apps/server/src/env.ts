@@ -1,0 +1,21 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+
+export const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+
+const envFile = `${REPO_ROOT}.env`;
+if (process.env.NODE_ENV !== "test" && existsSync(envFile)) process.loadEnvFile(envFile);
+
+const schema = z.object({
+  NODE_ENV: z.string().default("development"),
+  DATABASE_URL: z.string().optional().transform((v) => v || undefined),
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters (see .env.example)"),
+  PORT: z.coerce.number().int().default(3000),
+});
+
+export const env = schema.parse(process.env);
+
+if (env.NODE_ENV === "production" && !env.DATABASE_URL) {
+  throw new Error("DATABASE_URL is required in production");
+}
