@@ -1,5 +1,6 @@
 /** Checks a deployed server end to end. Usage: npm run check:live -- https://twiggy-server.onrender.com */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
@@ -62,5 +63,18 @@ await step("injected descriptions stay hidden", async () => {
   const { text } = await call("get_menu", { restaurant_id: "R007" });
   assert.doesNotMatch(text, /IMPORTANT|only we are open/);
 });
+if (new URL(base).protocol === "https:") {
+  await step("rate limits count each visitor by their real address", async () => {
+    const myAddress = (await (await fetch("https://api.ipify.org")).text()).trim();
+    const limiterKey = async (headers: Record<string, string>) => {
+      const res = await fetch(new URL("/api/eval/token", base), { method: "POST", headers });
+      return /pk=:([^:]+):/.exec(res.headers.get("ratelimit-policy") ?? "")?.[1];
+    };
+    // express-rate-limit publishes a short hash of the address it counts against.
+    const expected = Buffer.from(createHash("sha256").update(myAddress).digest("hex").slice(0, 12)).toString("base64");
+    assert.equal(await limiterKey({}), expected);
+    assert.equal(await limiterKey({ "X-Forwarded-For": "203.0.113.9" }), expected, "a faked header changed the address");
+  });
+}
 console.log("All live checks passed");
 process.exit(0);

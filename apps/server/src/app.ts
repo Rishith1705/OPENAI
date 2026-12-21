@@ -10,8 +10,8 @@ import { mcpRoutes } from "./routes/mcp.ts";
 export function createApp(db: Db) {
   const app = express();
   app.disable("x-powered-by");
-  // The host puts one proxy in front; rate limits need the real client address.
-  if (env.NODE_ENV === "production") app.set("trust proxy", 1);
+  // Rate limits need the visitor's address, not the proxy's. Trusting too many hops would let visitors fake it.
+  if (env.NODE_ENV === "production") app.set("trust proxy", env.TRUST_PROXY_HOPS);
   app.use(express.json({ limit: "100kb" }));
 
   // No database query: hosts poll this every few seconds, which would keep a serverless database
