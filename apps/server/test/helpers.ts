@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import pg from "pg";
 import request from "supertest";
 import { createApp } from "../src/app.ts";
-import { openDb } from "../src/db/client.ts";
+import { openDb, type DbHandle } from "../src/db/client.ts";
 import { seed } from "../src/db/seed.ts";
 import { REPO_ROOT } from "../src/env.ts";
 
@@ -22,8 +24,25 @@ export function pick(rule: (d: RawDish, r: RawRestaurant) => boolean): RawDish {
   return found;
 }
 
+/** An empty database per test file: embedded by default, or on a real server when TEST_DATABASE_URL is set. */
+export async function openTestDb(): Promise<DbHandle> {
+  const adminUrl = process.env.TEST_DATABASE_URL;
+  if (!adminUrl) return openDb("memory");
+  const name = `twiggy_test_${randomBytes(6).toString("hex")}`;
+  const admin = async (sql: string) => {
+    const client = new pg.Client({ connectionString: adminUrl });
+    await client.connect();
+    try { await client.query(sql); } finally { await client.end(); }
+  };
+  await admin(`create database ${name}`);
+  const url = new URL(adminUrl);
+  url.pathname = `/${name}`;
+  const { db, close } = await openDb({ url: url.href });
+  return { db, close: async () => { await close(); await admin(`drop database ${name}`); } };
+}
+
 export async function startApp() {
-  const handle = await openDb("memory");
+  const handle = await openTestDb();
   await seed(handle.db, `${REPO_ROOT}data`);
   const app = createApp(handle.db);
   const user = async (profile: object) => {
@@ -37,5 +56,7 @@ export async function startApp() {
       delete: (path: string) => send("delete", path),
     };
   };
-  return { ...handle, app, user };
+  const token = async (profile: object) =>
+    (await request(app).post("/api/eval/token").send(profile)).body.token as string;
+  return { ...handle, app, user, token };
 }

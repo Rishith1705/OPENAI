@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AuthedUser } from "../auth/middleware.ts";
 import type { Db } from "../db/client.ts";
 import { dishes, restaurants } from "../db/schema.ts";
-import { normalizeAllergens } from "../domain/allergens.ts";
+import { normalizeAllergens, unverifiableAllergens } from "../domain/allergens.ts";
 import { travelMinutes } from "../domain/delivery.ts";
 import { dishAllergens, violations } from "../domain/guardrails.ts";
 import { AppError } from "../errors.ts";
@@ -52,7 +52,11 @@ function dishView(d: Dish, travel: number | null) {
 
 const words = (text: string) =>
   text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
-const hasAllWords = (haystack: string, needles: string[]) => needles.every((n) => haystack.toLowerCase().includes(n));
+/** Words match from their start. Numbers must match whole, so "Dosa Junction 7" is not "Dosa Junction 75". */
+function hasAllWords(text: string, needles: string[]) {
+  const present = words(text);
+  return needles.every((n) => present.some((w) => (/^\d+$/.test(n) ? w === n : w.startsWith(n))));
+}
 
 const DISHES_PER_RESTAURANT = 5;
 
@@ -104,7 +108,11 @@ export async function searchRestaurants(db: Db, user: AuthedUser, f: SearchFilte
   });
   const groupRank = (g: (typeof results)[number]) => (f.sortBy === "rating" ? -g.rating : rank(g.dishes[0]!));
   results.sort((a, b) => groupRank(a) - groupRank(b) || a.id.localeCompare(b.id));
-  return { city: user.profile.city, totalRestaurants: results.length, restaurants: results.slice(0, f.limit), hidden };
+  const { city, diet, allergens, budget } = user.profile;
+  return {
+    city, appliedProfile: { diet, allergens, budget, unverifiableAllergens: unverifiableAllergens(allergens) },
+    totalRestaurants: results.length, restaurants: results.slice(0, f.limit), hidden,
+  };
 }
 
 /** The full menu. Dishes the user must not have stay visible but are marked, with the reason. */

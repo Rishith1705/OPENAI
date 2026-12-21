@@ -1,8 +1,10 @@
 import { createApp } from "./app.ts";
 import { openDefaultDb } from "./db/open-default.ts";
-import { env } from "./env.ts";
+import { seedIfEmpty } from "./db/seed.ts";
+import { env, REPO_ROOT } from "./env.ts";
 
 const { db, close } = await openDefaultDb();
+await seedIfEmpty(db, `${REPO_ROOT}data`);
 const server = createApp(db).listen(env.PORT, (err) => {
   if (err) throw err;
   console.log(`Twiggy server on http://localhost:${env.PORT}`);

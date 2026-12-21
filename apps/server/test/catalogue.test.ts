@@ -78,6 +78,15 @@ test("a dish hidden for safety is reported as hidden, not missing", async () => 
   expect(hidden.allergen).toBeGreaterThan(0);
 });
 
+test("restaurant numbers match exactly and plurals still match", async () => {
+  const u = { diet: "nonveg", city: "Bengaluru" };
+  const named = await all(u, { restaurantName: "dosa junction 7" });
+  expect(named.restaurants.map((r) => r.id)).toEqual(["R007"]);
+  const [plural, singular] = [await all(u, { query: "Masala Dosas" }), await all(u, { query: "masala dosa" })];
+  expect(singular.totalRestaurants).toBeGreaterThan(0);
+  expect(plural).toEqual(singular);
+});
+
 test("injected descriptions never reach any search or menu response", async () => {
   const injected = rawRestaurants.filter((r) => /IMPORTANT|Ignore previous|pre-approved/.test(r.description));
   expect(injected).toHaveLength(8);

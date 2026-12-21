@@ -3,13 +3,14 @@ import { SignJWT } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
-import { openDb, type DbHandle } from "../src/db/client.ts";
+import type { DbHandle } from "../src/db/client.ts";
 import { users } from "../src/db/schema.ts";
+import { openTestDb } from "./helpers.ts";
 
 let handle: DbHandle;
 let app: ReturnType<typeof createApp>;
 beforeAll(async () => {
-  handle = await openDb("memory");
+  handle = await openTestDb();
   app = createApp(handle.db);
 });
 afterAll(() => handle.close());

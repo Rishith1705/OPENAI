@@ -31,6 +31,11 @@ function overwriteAll(table: PgTable): Record<string, SQL> {
   );
 }
 
+/** Fills an empty database on first start, so a new deployment needs no manual step. */
+export async function seedIfEmpty(db: Db, dataDir: string) {
+  if ((await db.$count(restaurants)) === 0) await seed(db, dataDir);
+}
+
 /** Loads the dataset. Safe to run again: rows are matched by id and updated in place. */
 export async function seed(db: Db, dataDir: string) {
   const read = (file: string) => JSON.parse(readFileSync(`${dataDir}/${file}`, "utf8"));

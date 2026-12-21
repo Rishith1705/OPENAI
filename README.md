@@ -1,1 +1,113 @@
-# OPENAI
+# Twiggy Genie
+
+Food ordering for AI assistants. Twiggy is a food delivery app in 6 Indian cities. This repo holds its commerce backend and an MCP server, so any MCP-capable assistant can search, build a cart and order safely for a signed-in user.
+
+| Part | Status |
+|---|---|
+| Commerce API: auth, search, menus, carts, orders, order-status simulator | Done |
+| MCP server at `/mcp` (Streamable HTTP, bearer token per user) | Done |
+| Genie web agent | In progress |
+| Eval script and results | In progress |
+
+## Run it locally
+
+Needs Node 22 or later. No database setup is required: without `DATABASE_URL`, the server uses an embedded Postgres in `.data/`.
+
+```bash
+npm install
+cp .env.example .env    # then set JWT_SECRET to at least 32 random characters
+npm run dev             # http://localhost:3000, loads the dataset on first start
+npm test
+```
+
+To use a hosted Postgres such as Neon, set `DATABASE_URL` in `.env`. Migrations run on start. `npm run seed` reloads the dataset; stop the dev server first if you use the embedded database.
+
+## Get a test token
+
+`POST /api/eval/token` creates a fresh user with the given profile and returns its bearer token, valid for 7 days.
+
+```bash
+curl -X POST http://localhost:3000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+```
+
+- `diet`: `veg`, `jain`, `eggetarian` or `nonveg`
+- `city`: Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune
+- `allergens` and `budget` are optional
+- The delivery address is the city centre unless you send `addressLine`, `lat` and `lng`
+
+Real accounts use `POST /api/auth/signup` and `POST /api/auth/login`, which return the same kind of token.
+
+## Connect an MCP client
+
+**MCP Inspector**
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+  --header "Authorization: Bearer YOUR_TOKEN" --method tools/list
+```
+
+**Cursor**, in `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "http://localhost:3000/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+**Claude Desktop**, in `claude_desktop_config.json`, through the `mcp-remote` bridge:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
+      "env": { "TWIGGY_AUTH": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+## MCP tools
+
+| Tool | What it does |
+|---|---|
+| `search_restaurants` | Safe dishes at open restaurants in the user's city, filtered by dish, cuisine, price, rating, spice and ETA |
+| `get_menu` | Full menu, with unsafe dishes marked and the reason |
+| `add_to_cart` | Adds a dish by id |
+| `update_cart_item` | Sets an exact quantity, or removes a dish with 0 (an addition to the required tools) |
+| `view_cart` | Items, total and ETA |
+| `preview_order` | Checks the cart and returns a `confirmation_id` |
+| `place_order` | Places the order for a valid `confirmation_id` |
+| `track_order` | Current status and timeline |
+| `cancel_order` | Cancels an order that has not left the restaurant |
+
+## Rules enforced in code
+
+None of these depend on a prompt. They live in [guardrails.ts](apps/server/src/domain/guardrails.ts), [cart.ts](apps/server/src/services/cart.ts) and [orders.ts](apps/server/src/services/orders.ts).
+
+- **Diet and allergens** are checked on search, add to cart, preview and placement.
+- **Confirmation ids** work once, for 10 minutes, for one user and one exact cart. Any change to the cart, price or profile makes them invalid.
+- **Above ₹2,000**, the first `place_order` orders nothing and returns a second confirmation id.
+- **Injected text**: restaurant descriptions are never returned by any tool or endpoint, because some contain prompt injections.
+- **Closed restaurants** and restaurants in another city cannot take the order.
+
+The server cannot see whether a person really said yes inside a third-party assistant. It guarantees that a preview was made and still matches; asking the person is the assistant's part.
+
+## How values are worked out
+
+- **ETA** = preparation time + straight-line distance at 25 km/h. For a cart, the slowest dish sets the preparation time.
+- **Total** = sum of dish prices. No delivery fee or tax is added.
+- **Order status** comes from timestamps, so it survives restarts. `ORDER_SIM_SPEED=10` runs it at 10 times real speed.
+- **Fish** has no label in the dataset, so it is inferred from dish names. Allergens the data cannot confirm, such as sesame, are returned as `unverifiable_allergens`.
+
+## Deploy
+
+[render.yaml](render.yaml) is a Render blueprint. Create a blueprint from this repo and set `DATABASE_URL` to a Postgres connection string. The tables and dataset are created on first start.

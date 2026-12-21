@@ -1,13 +1,14 @@
 import { count, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { openDb, type DbHandle } from "../src/db/client.ts";
+import type { DbHandle } from "../src/db/client.ts";
 import { dishes, restaurants } from "../src/db/schema.ts";
 import { seed } from "../src/db/seed.ts";
 import { REPO_ROOT } from "../src/env.ts";
+import { openTestDb } from "./helpers.ts";
 
 let handle: DbHandle;
 beforeAll(async () => {
-  handle = await openDb("memory");
+  handle = await openTestDb();
   await seed(handle.db, `${REPO_ROOT}data`);
 });
 afterAll(() => handle.close());

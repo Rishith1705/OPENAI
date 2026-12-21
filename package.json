@@ -2,10 +2,15 @@
   "name": "twiggy-genie",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "workspaces": ["apps/*"],
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev": "npm run dev -w @twiggy/server",
+    "start": "npm run start -w @twiggy/server",
     "seed": "npm run seed -w @twiggy/server",
     "test": "npm run test -w @twiggy/server",
     "typecheck": "npm run typecheck -w @twiggy/server"
