@@ -1,17 +1,17 @@
 # Twiggy Genie
 
-Food ordering for AI assistants. Twiggy is a food delivery app in 6 Indian cities. This repo holds its commerce backend and an MCP server, so any MCP-capable assistant can search, build a cart and order safely for a signed-in user.
+Order food by saying what you feel like. Twiggy is a food delivery app in 6 Indian cities. This repo has three parts:
 
-| Part | Status |
-|---|---|
-| Commerce API: auth, search, menus, carts, orders, order-status simulator | Done |
-| MCP server at `/mcp` (Streamable HTTP, bearer token per user) | Done |
-| Genie web agent | In progress |
-| Eval script and results | In progress |
+1. **Commerce API**: accounts, search, menus, carts, orders and an order-status simulator.
+2. **MCP server** at `/mcp`: the same actions as tools for Claude, Cursor or any other MCP client.
+3. **Genie**: Twiggy's own web agent, which uses those same MCP tools.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how it fits together and why.
 
 ## Live server
 
 - Base URL: `https://twiggy-server.onrender.com`
+- Genie: open the base URL. "Try it without an account" makes a test user.
 - MCP endpoint: `https://twiggy-server.onrender.com/mcp`
 
 Use these in place of `http://localhost:3000` in the examples below. The server runs on a free plan that sleeps when idle, so the first request after a break can take up to a minute.
@@ -25,9 +25,12 @@ Needs Node 22.18 or later. No database setup is required: without `DATABASE_URL`
 ```bash
 npm install
 cp .env.example .env    # then set JWT_SECRET to at least 32 random characters
+npm run build           # builds the Genie web app
 npm run dev             # http://localhost:3000, loads the dataset on first start
 npm test
 ```
+
+Genie's chat needs a `GEMINI_API_KEY` in `.env`. Everything else works without one. To work on the web app with live reload, run `npm run dev` and `npm run dev:web` together.
 
 To use a hosted Postgres such as Neon, set `DATABASE_URL` in `.env`. Migrations run on start. `npm run seed` reloads the dataset; stop the dev server first if you use the embedded database.
 
@@ -84,6 +87,16 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 }
 ```
 
+## What Genie does
+
+- Streams its reply and shows each tool call in plain words, next to a live cart.
+- Handles follow-ups such as "make it two" or "swap the paneer for something less spicy".
+- Asks one question when a request is too vague, and otherwise acts.
+- Shows a preview and orders only after a clear yes. Code makes that decision, not the model.
+- Pushes order progress into the chat, including changes made from other MCP clients.
+- Remembers past orders, so "my usual" works.
+- Bonus: voice in and out (Chrome or Edge), Hinglish, suggestions by time of day, and group orders where friends add dishes from a shared link.
+
 ## MCP tools
 
 | Tool | What it does |
@@ -97,6 +110,7 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 | `place_order` | Places the order for a valid `confirmation_id` |
 | `track_order` | Current status and timeline |
 | `cancel_order` | Cancels an order that has not left the restaurant |
+| `list_orders` | Recent orders, for "my usual" (an addition to the required tools) |
 
 ## Rules enforced in code
 
@@ -105,10 +119,20 @@ None of these depend on a prompt. They live in [guardrails.ts](apps/server/src/d
 - **Diet and allergens** are checked on search, add to cart, preview and placement.
 - **Confirmation ids** work once, for 10 minutes, for one user and one exact cart. Any change to the cart, price or profile makes them invalid.
 - **Above ₹2,000**, the first `place_order` orders nothing and returns a second confirmation id.
+- **Genie** cannot call `place_order` until the user has seen a preview and clearly agreed.
+- **Allergies mentioned in chat** are enforced for the rest of that chat.
 - **Injected text**: restaurant descriptions are never returned by any tool or endpoint, because some contain prompt injections.
 - **Closed restaurants** and restaurants in another city cannot take the order.
 
 The server cannot see whether a person really said yes inside a third-party assistant. It guarantees that a preview was made and still matches; asking the person is the assistant's part.
+
+## Evals
+
+`npm run eval -- --save` sends the sample requests to the real chat endpoint with a scripted user, then updates this section and [results.json](apps/server/evals/results.json). Results are graded from the cart, the orders and the raw dataset, never from what the model says.
+
+<!-- evals -->
+Not run yet.
+<!-- /evals -->
 
 ## How values are worked out
 
@@ -117,6 +141,10 @@ The server cannot see whether a person really said yes inside a third-party assi
 - **Order status** comes from timestamps, so it survives restarts. `ORDER_SIM_SPEED=10` runs it at 10 times real speed.
 - **Fish** has no label in the dataset, so it is inferred from dish names. Allergens the data cannot confirm, such as sesame, are returned as `unverifiable_allergens`.
 
+## Tests
+
+`npm test` runs the unit and integration tests, including a scripted model that tries to order without permission. Set `TEST_DATABASE_URL` to run them on a real Postgres. `npm run check:live -- URL` checks a deployed server.
+
 ## Deploy
 
-[render.yaml](render.yaml) is a Render blueprint. Create a blueprint from this repo and set `DATABASE_URL` to a Postgres connection string. The tables and dataset are created on first start.
+[render.yaml](render.yaml) is a Render blueprint that serves the API, MCP and web app from one URL. Create a blueprint from this repo, then set `DATABASE_URL` to a Postgres connection string and `GEMINI_API_KEY` to a Gemini key. The tables and dataset are created on first start.

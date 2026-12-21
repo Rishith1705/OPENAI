@@ -1,12 +1,12 @@
 # Render blueprint: https://render.com/docs/blueprint-spec
 services:
   - type: web
-    name: twiggy-server
+    name: twiggy-genie
     runtime: node
     region: singapore
     # Free instances sleep when idle, so the first request after a break is slow. Use starter to stay awake.
     plan: free
-    buildCommand: npm ci
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /health
     envVars:
@@ -15,6 +15,8 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
         sync: false
       - key: JWT_SECRET
         generateValue: true

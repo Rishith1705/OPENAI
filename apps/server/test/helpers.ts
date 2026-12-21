@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import request from "supertest";
+import type { NamedModel } from "../src/agent/turn.ts";
 import { createApp } from "../src/app.ts";
 import { openDb, type DbHandle } from "../src/db/client.ts";
 import { seed } from "../src/db/seed.ts";
@@ -41,10 +42,10 @@ export async function openTestDb(): Promise<DbHandle> {
   return { db, close: async () => { await close(); await admin(`drop database ${name}`); } };
 }
 
-export async function startApp() {
+export async function startApp(models: NamedModel[] = []) {
   const handle = await openTestDb();
   await seed(handle.db, `${REPO_ROOT}data`);
-  const app = createApp(handle.db);
+  const app = createApp(handle.db, models);
   const user = async (profile: object) => {
     const { body } = await request(app).post("/api/eval/token").send(profile);
     const send = (method: "get" | "post" | "put" | "delete", path: string, data?: object) =>

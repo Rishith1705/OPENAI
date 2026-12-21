@@ -25,6 +25,16 @@ function dietAllows(diet: Diet, dish: DishFacts): boolean {
 
 export const dishAllergens = (dish: DishFacts) => [...dish.allergens, ...dish.inferredAllergens];
 
+const STRICTEST_FIRST: Diet[] = ["jain", "veg", "eggetarian", "nonveg"];
+
+/** Combines two sets of needs so the result is at least as strict as both. It can never relax either one. */
+export function tighten(a: Needs, b: Partial<Needs>): Needs {
+  return {
+    diet: STRICTEST_FIRST.find((d) => d === a.diet || d === b.diet)!,
+    allergens: [...new Set([...a.allergens, ...(b.allergens ?? [])])].sort(),
+  };
+}
+
 /** Reasons this dish is unsafe for someone with these needs. Empty means it is allowed. */
 export function violations(dish: DishFacts, needs: Needs): Violation[] {
   const found: Violation[] = [];

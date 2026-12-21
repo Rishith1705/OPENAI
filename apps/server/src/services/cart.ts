@@ -3,7 +3,7 @@ import type { AuthedUser } from "../auth/middleware.ts";
 import type { Db } from "../db/client.ts";
 import { cartItems, carts, dishes, profiles, restaurants } from "../db/schema.ts";
 import { travelMinutes } from "../domain/delivery.ts";
-import { RECONFIRM_ABOVE, violations } from "../domain/guardrails.ts";
+import { RECONFIRM_ABOVE, tighten, violations } from "../domain/guardrails.ts";
 import { AppError } from "../errors.ts";
 
 export const MAX_QUANTITY = 50;
@@ -17,11 +17,12 @@ export const bumpCart = (tx: Db, userId: string, set: { restaurantId?: string | 
   tx.update(carts).set({ ...set, version: sql`${carts.version} + 1`, updatedAt: new Date() }).where(eq(carts.userId, userId));
 
 /** Locks the cart row so that changes and orders by one user happen one at a time. */
-export async function lockCart(tx: Db, userId: string) {
+export async function lockCart(tx: Db, user: AuthedUser) {
+  const userId = user.id;
   const [cart] = await tx.select().from(carts).where(eq(carts.userId, userId)).for("update");
   // Read after taking the lock: the profile may have changed since the request was authenticated.
   const [profile] = await tx.select().from(profiles).where(eq(profiles.userId, userId));
-  return { cart: cart!, profile: profile! };
+  return { cart: cart!, profile: { ...profile!, ...tighten(profile!, user.extraNeeds ?? {}) } };
 }
 
 /** The single gate for putting a dish in a cart or ordering it. */
@@ -76,7 +77,7 @@ export async function addToCart(
   db: Db, user: AuthedUser, input: { dishId: string; quantity: number; replaceCart?: boolean },
 ) {
   await db.transaction(async (tx) => {
-    const { cart, profile } = await lockCart(tx, user.id);
+    const { cart, profile } = await lockCart(tx, user);
     const [row] = await tx.select().from(dishes).innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
       .where(eq(dishes.id, input.dishId));
     if (!row) throw new AppError(404, "DISH_NOT_FOUND", `There is no dish ${input.dishId}`);
@@ -105,7 +106,7 @@ export async function addToCart(
 /** Sets an exact quantity for a dish already in the cart. Zero removes it. */
 export async function setQuantity(db: Db, user: AuthedUser, dishId: string, quantity: number) {
   await db.transaction(async (tx) => {
-    await lockCart(tx, user.id);
+    await lockCart(tx, user);
     const match = and(eq(cartItems.userId, user.id), eq(cartItems.dishId, dishId));
     const changed = quantity === 0
       ? await tx.delete(cartItems).where(match).returning()
@@ -124,7 +125,7 @@ export async function emptyCart(tx: Db, userId: string) {
 
 export async function clearCart(db: Db, user: AuthedUser) {
   await db.transaction(async (tx) => {
-    await lockCart(tx, user.id);
+    await lockCart(tx, user);
     await emptyCart(tx, user.id);
   });
   return viewCart(db, user);

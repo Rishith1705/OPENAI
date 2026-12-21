@@ -1,8 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import type { AuthedUser } from "../auth/middleware.ts";
 import type { Db } from "../db/client.ts";
-import { confirmations, orders, restaurants } from "../db/schema.ts";
+import { confirmations, groupCarts, orders, restaurants } from "../db/schema.ts";
 import { orderStatus, orderTimeline } from "../domain/delivery.ts";
 import { env } from "../env.ts";
 import { AppError } from "../errors.ts";
@@ -13,9 +13,9 @@ export const CONFIRMATION_MINUTES = 10;
 const isUuid = (id: string) => z.uuid().safeParse(id).success;
 
 /** Locks the cart and checks every line again, since menus and profiles change after items are added. */
-async function checkedCart(tx: Db, userId: string) {
-  const { cart, profile } = await lockCart(tx, userId);
-  const lines = await loadCartLines(tx, userId);
+async function checkedCart(tx: Db, user: AuthedUser) {
+  const { cart, profile } = await lockCart(tx, user);
+  const lines = await loadCartLines(tx, user.id);
   for (const line of lines) assertOrderable(line.dish, line.restaurant, profile);
   return { cart, profile, summary: summarize(lines, profile) };
 }
@@ -39,7 +39,7 @@ async function createConfirmation(
 
 export async function previewOrder(db: Db, user: AuthedUser) {
   return db.transaction(async (tx) => {
-    const checked = await checkedCart(tx, user.id);
+    const checked = await checkedCart(tx, user);
     if (!checked.summary.restaurant) throw new AppError(409, "CART_EMPTY", "The cart is empty");
     const { needsSecondConfirmation } = checked.summary;
     return { ...(await createConfirmation(tx, user.id, checked, needsSecondConfirmation)), needsSecondConfirmation };
@@ -52,7 +52,7 @@ export async function previewOrder(db: Db, user: AuthedUser) {
  */
 export async function placeOrder(db: Db, user: AuthedUser, confirmationId: string) {
   return db.transaction(async (tx) => {
-    const checked = await checkedCart(tx, user.id);
+    const checked = await checkedCart(tx, user);
     const [confirmation] = isUuid(confirmationId)
       ? await tx.select().from(confirmations)
           .where(and(eq(confirmations.id, confirmationId), eq(confirmations.userId, user.id)))
@@ -85,6 +85,8 @@ export async function placeOrder(db: Db, user: AuthedUser, confirmationId: strin
       prepMinutes: summary.prepMinutes, travelMinutes: summary.travelMinutes, placedAt: new Date(),
     }).returning();
     await emptyCart(tx, user.id);
+    await tx.update(groupCarts).set({ expiresAt: new Date() })
+      .where(and(eq(groupCarts.userId, user.id), gt(groupCarts.expiresAt, new Date())));
     return { placed: true as const, order: orderView(order!, summary.restaurant!.name) };
   });
 }
@@ -115,6 +117,19 @@ export async function listOrders(db: Db, user: AuthedUser, limit = 20) {
   const rows = await db.select().from(orders).innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
     .where(eq(orders.userId, user.id)).orderBy(desc(orders.placedAt)).limit(limit);
   return rows.map((r) => orderView(r.orders, r.restaurants.name));
+}
+
+/** Dishes this user orders most, so "my usual" has a meaning. */
+export async function usualDishes(db: Db, user: AuthedUser) {
+  const counts = new Map<string, { dishId: string; name: string; restaurant: string; times: number }>();
+  for (const order of await listOrders(db, user, 30)) {
+    if (order.status === "CANCELLED") continue;
+    for (const item of order.items) {
+      const seen = counts.get(item.dishId) ?? { dishId: item.dishId, name: item.name, restaurant: order.restaurant.name, times: 0 };
+      counts.set(item.dishId, { ...seen, times: seen.times + 1 });
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.times - a.times).slice(0, 5);
 }
 
 /** An order can be cancelled until it leaves the restaurant. */

@@ -49,7 +49,7 @@ test("exposes every required tool with typed input and output schemas", async ()
   const { client } = await connect(VEG);
   const { tools } = await client.listTools();
   expect(tools.map((x) => x.name).sort()).toEqual([
-    "add_to_cart", "cancel_order", "get_menu", "place_order", "preview_order",
+    "add_to_cart", "cancel_order", "get_menu", "list_orders", "place_order", "preview_order",
     "search_restaurants", "track_order", "update_cart_item", "view_cart",
   ]);
   for (const tool of tools) {

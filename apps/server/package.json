@@ -9,15 +9,19 @@
     "db:generate": "drizzle-kit generate",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "check:live": "tsx scripts/check-live.ts"
+    "check:live": "tsx scripts/check-live.ts",
+    "eval": "node evals/run.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.147",
     "@electric-sql/pglite": "^0.6.3",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@node-rs/argon2": "^2.2.2",
+    "ai": "^7.1.16",
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "jose": "^6.3.1",
     "pg": "^8.23.1",
     "tsx": "^4.23.16",

@@ -6,9 +6,9 @@ import type { Db } from "../db/client.ts";
 import { AppError } from "../errors.ts";
 import { addToCart, MAX_QUANTITY, setQuantity, viewCart } from "../services/cart.ts";
 import { getMenu, searchFilters, searchRestaurants } from "../services/catalogue.ts";
-import { cancelOrder, CONFIRMATION_MINUTES, getOrder, placeOrder, previewOrder } from "../services/orders.ts";
+import { cancelOrder, CONFIRMATION_MINUTES, getOrder, listOrders, placeOrder, previewOrder } from "../services/orders.ts";
 import { camel, mapKeys, snake } from "./case.ts";
-import { cartOutput, menuOutput, orderOutput, placeOutput, previewOutput, searchOutput } from "./schemas.ts";
+import { cartOutput, menuOutput, orderOutput, ordersOutput, placeOutput, previewOutput, searchOutput } from "./schemas.ts";
 
 const INSTRUCTIONS = `Order food from Twiggy for the signed-in user.
 Flow: search_restaurants or get_menu, add_to_cart, preview_order, show the user the preview, wait for a clear yes, then place_order.
@@ -102,6 +102,12 @@ export function createMcpServer(db: Db, user: AuthedUser) {
     title: "Cancel order", description: "Cancel an order that has not left the restaurant yet.",
     inputSchema: { order_id: orderId }, outputSchema: orderOutput, annotations: { ...edits, destructiveHint: true },
   }, (args) => respond(() => cancelOrder(db, user, args.order_id)));
+
+  server.registerTool("list_orders", {
+    title: "Past orders", description: "The user's recent orders, newest first. Use for 'my usual' or 'same as last time'.",
+    inputSchema: { limit: z.number().int().min(1).max(20).default(5) },
+    outputSchema: ordersOutput, annotations: readOnly,
+  }, (args) => respond(async () => ({ orders: await listOrders(db, user, args.limit) })));
 
   return server;
 }

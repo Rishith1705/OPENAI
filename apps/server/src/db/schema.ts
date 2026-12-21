@@ -116,3 +116,39 @@ export const orders = pgTable("orders", {
   placedAt: timestamp("placed_at", { withTimezone: true }).notNull().defaultNow(),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
 }, (t) => [index("orders_user_placed_idx").on(t.userId, t.placedAt)]);
+
+export type ChatEntry =
+  | { kind: "user"; text: string }
+  | { kind: "assistant"; text: string; tools: { name: string; summary: string; ok: boolean }[] }
+  | { kind: "preview"; preview: Record<string, unknown>; second: boolean }
+  | { kind: "order"; order: Record<string, unknown> };
+
+/** Genie's memory of the current chat. It is kept on the server so a client cannot forge a confirmation. */
+export const conversations = pgTable("conversations", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  /** Messages exactly as the model needs them back. */
+  messages: jsonb("messages").$type<unknown[]>().notNull().default([]),
+  /** What the user saw. */
+  log: jsonb("log").$type<ChatEntry[]>().notNull().default([]),
+  needs: jsonb("needs").$type<{ diet?: "veg" | "jain" | "eggetarian" | "nonveg"; allergens: string[] }>().notNull().default({ allergens: [] }),
+  /** The preview the user has been shown and can say yes to. */
+  pendingConfirmationId: uuid("pending_confirmation_id"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A shared link that lets friends add dishes to the host's cart. */
+export const groupCarts = pgTable("group_carts", {
+  code: text("code").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [index("group_carts_user_idx").on(t.userId)]);
+
+export const groupItems = pgTable("group_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: text("code").notNull().references(() => groupCarts.code, { onDelete: "cascade" }),
+  guestName: text("guest_name").notNull(),
+  dishId: text("dish_id").notNull().references(() => dishes.id),
+  quantity: integer("quantity").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("group_items_code_idx").on(t.code)]);

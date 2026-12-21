@@ -57,6 +57,8 @@ export const orderOutput = {
   timeline: z.array(z.object({ status: z.enum(ORDER_STAGES), at: z.string() })),
 };
 
+export const ordersOutput = { orders: z.array(z.object(orderOutput)) };
+
 export const placeOutput = {
   placed: z.boolean().describe("False means nothing was ordered"),
   order: z.object(orderOutput).optional(),

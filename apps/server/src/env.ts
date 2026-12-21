@@ -16,6 +16,12 @@ const schema = z.object({
   HOST: z.string().default("0.0.0.0"),
   /** Proxies in front of the server in production. Render has 3; check:live verifies this. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(3),
+  /** Without a key, everything except the Genie chat works. */
+  GEMINI_API_KEY: z.string().optional().transform((v) => v || undefined),
+  /** Tried in order: a busy or rate-limited model falls through to the next. */
+  GEMINI_MODELS: z.string().default("gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview"),
+  /** How long a chat may wait for model quota before giving up. */
+  MODEL_MAX_WAIT_SECONDS: z.coerce.number().min(0).default(20),
   /** Simulated minutes per real minute for order progress. At 10, a 40-minute delivery takes 4 minutes. */
   ORDER_SIM_SPEED: z.coerce.number().positive().default(10),
 });

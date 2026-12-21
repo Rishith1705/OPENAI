@@ -10,10 +10,13 @@
   ],
   "scripts": {
     "dev": "npm run dev -w @twiggy/server",
+    "dev:web": "npm run dev -w @twiggy/web",
+    "build": "npm run build -w @twiggy/web",
     "start": "npm run start -w @twiggy/server",
     "seed": "npm run seed -w @twiggy/server",
     "test": "npm run test -w @twiggy/server",
-    "typecheck": "npm run typecheck -w @twiggy/server",
+    "typecheck": "npm run typecheck -w @twiggy/server && npm run typecheck -w @twiggy/web",
+    "eval": "npm run eval -w @twiggy/server --",
     "check:live": "npm run check:live -w @twiggy/server --"
   }
 }
