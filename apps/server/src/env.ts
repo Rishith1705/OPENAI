@@ -12,6 +12,8 @@ const schema = z.object({
   DATABASE_URL: z.string().optional().transform((v) => v || undefined),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters (see .env.example)"),
   PORT: z.coerce.number().int().default(3000),
+  /** Simulated minutes per real minute for order progress. At 10, a 40-minute delivery takes 4 minutes. */
+  ORDER_SIM_SPEED: z.coerce.number().positive().default(10),
 });
 
 export const env = schema.parse(process.env);

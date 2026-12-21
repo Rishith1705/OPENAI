@@ -4,6 +4,7 @@ import type { Db } from "./db/client.ts";
 import { env } from "./env.ts";
 import { errorHandler } from "./errors.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { commerceRoutes } from "./routes/commerce.ts";
 import { evalRoutes } from "./routes/eval.ts";
 
 export function createApp(db: Db) {
@@ -17,7 +18,7 @@ export function createApp(db: Db) {
     await db.execute(sql`select 1`);
     res.json({ ok: true });
   });
-  app.use("/api", evalRoutes(db), authRoutes(db));
+  app.use("/api", evalRoutes(db), authRoutes(db), commerceRoutes(db));
   app.use((_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "No such endpoint" } });
   });
