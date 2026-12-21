@@ -124,12 +124,14 @@ test("an allergy mentioned in chat is enforced for the rest of the chat", async 
   expect((await other.get("/cart")).items).toHaveLength(1);
 });
 
-test("going over a stated limit is pointed out to the model", async () => {
+test("a stated limit is remembered and blocks a dearer preview until the user lifts it", async () => {
   const c = await chatter();
-  const { events } = await c.say(`something under ${safe.price - 1}`, addAndPreview());
-  expect(events.some((e) => e.type === "preview")).toBe(true);
-  const { messages } = (await t.db.query.conversations.findMany()).at(-1)!;
-  expect(JSON.stringify(messages)).toContain(`above the ₹${safe.price - 1} limit`);
+  const limit = safe.price - 1;
+  const previews = async (message: string, turns: Turn[]) => (await c.say(message, turns)).of("preview").length;
+  expect(await previews(`something under ${limit}`, addAndPreview())).toBe(0);
+  const again = (): Turn[] => [{ call: [["preview_order", {}]] }, { say: `The lowest is ₹${safe.price}. Go above your limit?` }];
+  expect(await previews("you choose, show me the preview", again())).toBe(0);
+  expect(await previews("yes", again())).toBe(1);
 });
 
 test("a failing model hands over to the next without repeating anything", async () => {

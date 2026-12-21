@@ -1,0 +1,1 @@
+ALTER TABLE "conversations" ADD COLUMN "spend_limit" integer;

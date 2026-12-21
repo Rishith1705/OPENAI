@@ -15,6 +15,13 @@
       "when": 1797848675592,
       "tag": "0001_chat_and_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797849799717,
+      "tag": "0002_spend_limit",
+      "breakpoints": true
     }
   ]
 }

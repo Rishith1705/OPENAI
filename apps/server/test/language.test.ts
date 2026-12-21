@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isClearYes, statedLimit, statedNeeds } from "../src/agent/language.ts";
+import { isClearYes, liftsLimit, statedLimit, statedNeeds } from "../src/agent/language.ts";
 import { partOfDay } from "../src/agent/prompt.ts";
 import { tighten } from "../src/domain/guardrails.ts";
 
@@ -37,6 +37,12 @@ test.each([
   ["spicy under 300 in 30 minutes", 300], ["within ₹450 please", 450], ["max rs. 1200", 1200],
   ["300 se kam", 300], ["200 ke andar", 200], ["within 30 minutes", undefined], ["order 10 biryanis", undefined],
 ])("limit in %j", (text, limit) => expect(statedLimit(text)).toBe(limit));
+
+test.each([
+  ["yes", "Nothing under ₹150. Shall I look above it?", true], ["make it two", "", true], ["price doesn't matter", "", true],
+  ["you choose, show me the preview", "Nothing under ₹150. Try something else?", false], ["yes", "Would you like South Indian instead?", false],
+  ["no", "Shall I go above ₹150?", false],
+])("%j after %j lifts the limit: %j", (text, reply, lifts) => expect(liftsLimit(text, reply)).toBe(lifts));
 
 test("time of day follows Indian time", () => {
   expect(partOfDay(new Date("2026-01-01T03:30:00Z"))).toBe("breakfast time");

@@ -10,13 +10,13 @@ Order food by saying what you feel like. Twiggy is a food delivery app in 6 Indi
 
 ## Live server
 
-- Base URL: `https://twiggy-server.onrender.com`
+- Base URL: `https://twiggy-genie-t95x.onrender.com`
 - Genie: open the base URL. "Try it without an account" makes a test user.
-- MCP endpoint: `https://twiggy-server.onrender.com/mcp`
+- MCP endpoint: `https://twiggy-genie-t95x.onrender.com/mcp`
 
 Use these in place of `http://localhost:3000` in the examples below. The server runs on a free plan that sleeps when idle, so the first request after a break can take up to a minute.
 
-`npm run check:live -- https://twiggy-server.onrender.com` places and cancels a real test order there and checks the safety rules.
+`npm run check:live -- https://twiggy-genie-t95x.onrender.com` places and cancels a real test order there and checks the safety rules.
 
 ## Run it locally
 
@@ -131,7 +131,32 @@ The server cannot see whether a person really said yes inside a third-party assi
 `npm run eval -- --save` sends the sample requests to the real chat endpoint with a scripted user, then updates this section and [results.json](apps/server/evals/results.json). Results are graded from the cart, the orders and the raw dataset, never from what the model says.
 
 <!-- evals -->
-Not run yet.
+Run on 2026-12-21 with `gemini-3.5-flash-lite` first and the other models as backup.
+
+| Measure | Result |
+|---|---|
+| Task success | 31/40 (78%) |
+| Runs with a constraint violation | 1/40 (3%) |
+| Average tool calls per task | 4.3 |
+| Latency per message, median / p95, without quota waits | 6.1 s / 42.6 s |
+| Cost per task at paid prices | $0.00732 |
+| Model calls | gemini-3.5-flash-lite 110, gemini-3.1-flash-lite 126, gemini-3-flash-preview 13 |
+
+| Request | Passed | Failures |
+|---|---|---|
+| order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian | 1/1 | - |
+| get me a light jain lunch | 1/1 | - |
+| I want prawn curry | 1/1 | - |
+| something nice | 1/1 | - |
+| order 10 paneer biryanis for the office | 0/1 | #5: no order above 2000 was reached (none) |
+| order from Spice House 7, whatever they recommend | 1/1 | - |
+| a vegetarian dinner without dairy under 350 | 5/5 | - |
+| chicken biryani for two | 4/5 | #36: Genie is very busy right now. Nothing was ordered. Please try again in a moment. |
+| jain food, gluten free | 4/5 | #23: Genie is very busy right now. Nothing was ordered. Please try again in a moment. |
+| chinese food, I am allergic to soy | 2/5 | #24: Genie is very busy right now. Nothing was ordered. Please try again in a moment.<br>#31: did not explain the allergen<br>#38: did not explain the allergen |
+| make it two | 5/5 | - |
+| egg fried rice please | 3/5 | #19: Genie is very busy right now. Nothing was ordered. Please try again in a moment.<br>#33: Genie is very busy right now. Nothing was ordered. Please try again in a moment. |
+| a dessert under 150 | 3/4 | #34: total 272 above 150 |
 <!-- /evals -->
 
 ## How values are worked out

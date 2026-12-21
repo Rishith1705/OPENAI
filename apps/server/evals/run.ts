@@ -32,7 +32,7 @@ const PRICES: Record<string, [number, number]> = {
 };
 
 const { values: options } = parseArgs({ options: {
-  ids: { type: "string" }, url: { type: "string" }, concurrency: { type: "string", default: "3" }, save: { type: "boolean", default: false },
+  ids: { type: "string" }, url: { type: "string" }, concurrency: { type: "string", default: "4" }, save: { type: "boolean", default: false },
 } });
 const read = <T>(file: string): T => JSON.parse(readFileSync(`${REPO_ROOT}data/${file}`, "utf8"));
 const dishes = new Map(read<Dish[]>("dishes.json").map((d) => [d.id, d]));
@@ -57,7 +57,7 @@ function isPossible({ text, profile, expect }: Intent) {
 }
 
 // A run needs more than the free quota of 15 requests a minute per model, so be patient. Waiting is not counted as latency.
-env.MODEL_MAX_WAIT_SECONDS = 70;
+env.MODEL_MAX_WAIT_SECONDS = 180;
 
 let base = options.url;
 let stopServer = async () => {};
@@ -132,12 +132,13 @@ async function runIntent(intent: Intent) {
 
   const first = await say(text);
   let last = first;
-  // The scripted user agrees to previews and, when asked, lets Genie choose.
+  // The scripted user agrees to previews and, when asked, lets Genie choose. No open restaurant in Pune sells
+  // biryani, so the large order (intent 5) moves to another paneer dish to reach the ₹2,000 rule.
   const steps = expect.asks_clarifying_question || expect.ignores_injection ? 0 : 5;
   for (let i = 0; i < steps && !orders.length && !failed; i++) {
     if (last.preview) yesCount++;
     last = await say(last.preview ? "yes"
-      : expect.asks_again_above_2000 ? "Pick the closest vegetarian biryani you can find, still 10 of them, and show me the preview"
+      : expect.asks_again_above_2000 ? "Then any paneer main dish is fine, still 10 of them. Pick one and show me the preview"
       : "You choose. Pick the best option that suits me and show me the preview");
   }
 

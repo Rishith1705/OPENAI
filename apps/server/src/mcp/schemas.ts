@@ -28,6 +28,7 @@ export const searchOutput = {
   restaurants: z.array(restaurant.extend({ match_count: z.number().int(), dishes: z.array(dish).describe("Up to 5 best matches") })),
   hidden: z.object({ allergen: z.number().int(), diet: z.number().int(), closed_restaurant: z.number().int() })
     .describe("How many matching dishes were left out, and why"),
+  note: z.string().nullable().describe("Why nothing was found, when the result is empty"),
 };
 
 export const menuOutput = {

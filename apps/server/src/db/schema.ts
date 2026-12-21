@@ -131,6 +131,8 @@ export const conversations = pgTable("conversations", {
   /** What the user saw. */
   log: jsonb("log").$type<ChatEntry[]>().notNull().default([]),
   needs: jsonb("needs").$type<{ diet?: "veg" | "jain" | "eggetarian" | "nonveg"; allergens: string[] }>().notNull().default({ allergens: [] }),
+  /** The most the user said they want to spend on the current order, in rupees. */
+  spendLimit: integer("spend_limit"),
   /** The preview the user has been shown and can say yes to. */
   pendingConfirmationId: uuid("pending_confirmation_id"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

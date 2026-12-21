@@ -7,13 +7,14 @@ import { tighten } from "../domain/guardrails.ts";
 import { viewCart } from "../services/cart.ts";
 import { usualDishes } from "../services/orders.ts";
 import { env } from "../env.ts";
-import { isClearYes, statedLimit, statedNeeds } from "./language.ts";
+import { isClearYes, liftsLimit, statedLimit, statedNeeds } from "./language.ts";
 import { INSTRUCTIONS, situation } from "./prompt.ts";
 import { connectTools } from "./tools.ts";
 
 const MAX_STEPS = 8;
 const TURNS_REMEMBERED = 6;
-const STEP_TIMEOUT_MS = 30_000;
+/** A normal step takes one to five seconds, so a longer one is stuck. */
+const STEP_TIMEOUT_MS = 15_000;
 
 export type Usage = { model: string; inputTokens: number; cachedTokens: number; outputTokens: number };
 export type AgentEvent =
@@ -31,20 +32,27 @@ export type NamedModel = { name: string; model: LanguageModel };
 /** When each rate-limited model may be tried again. Shared by all chats, because the quota is shared too. */
 const restingUntil = new Map<string, number>();
 
-function noteFailure(name: string, err: unknown) {
+/** Records a rate limit and says whether the failure was one. */
+function overQuota(name: string, err: unknown) {
   const { statusCode, responseBody } = err as { statusCode?: number; responseBody?: string };
-  if (statusCode !== 429) return;
+  if (statusCode !== 429) return false;
   const seconds = Number(/"retryDelay":\s*"([\d.]+)s"/.exec(responseBody ?? "")?.[1] ?? 20);
   restingUntil.set(name, Date.now() + seconds * 1000);
+  return true;
 }
 
-/** The first model that is not resting, or the one that is ready soonest. */
-function nextModel(models: NamedModel[], failed: Set<string>) {
-  const fresh = models.filter((m) => !failed.has(m.name));
+const TRIES_PER_MODEL = 2;
+
+/** The model with the fewest failures that is ready soonest, or nothing when all have failed too often. */
+function nextModel(models: NamedModel[], failures: Map<string, number>) {
   const wait = (m: NamedModel) => Math.max(0, (restingUntil.get(m.name) ?? 0) - Date.now());
-  const pool = fresh.length ? fresh : models;
-  const best = pool.reduce((a, b) => (wait(b) < wait(a) ? b : a));
-  return { ...best, wait: wait(best) };
+  const failed = (m: NamedModel) => failures.get(m.name) ?? 0;
+  const usable = models.filter((m) => failed(m) < TRIES_PER_MODEL);
+  if (!usable.length) return undefined;
+  const best = usable.reduce((a, b) => (wait(b) - wait(a) || failed(b) - failed(a)) < 0 ? b : a);
+  // Chats waiting for the same model would otherwise all wake together and exceed the quota again.
+  const spread = wait(best) ? Math.random() * 2000 : 0;
+  return { ...best, wait: Math.max(wait(best) + spread, failed(best) ? 1000 : 0) };
 }
 
 const CART_CHANGES = new Set(["add_to_cart", "update_cart_item"]);
@@ -69,10 +77,13 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
   const chat = await loadConversation(db, user.id);
   const needs = tighten({ diet: "nonveg", ...chat.needs }, statedNeeds(text));
   const eater = withExtraNeeds(user, needs);
-  const limit = statedLimit(text);
+  const lastReply = chat.log.findLast((e) => e.kind === "assistant")?.text ?? "";
+  // A limit holds until the user gives another one, asks for more, or the order is placed.
+  const agreesToPreview = chat.pendingConfirmationId !== null && isClearYes(text);
+  const limit = statedLimit(text) ?? (!agreesToPreview && liftsLimit(text, lastReply) ? null : chat.spendLimit);
 
   // The user can only agree to a preview that was on screen before this message.
-  let approved = chat.pendingConfirmationId && isClearYes(text) ? chat.pendingConfirmationId : undefined;
+  let approved = agreesToPreview ? chat.pendingConfirmationId! : undefined;
   let pending = chat.pendingConfirmationId;
   let ordered = false;
   let shownPreview: { total: number; second: boolean } | undefined;
@@ -90,7 +101,13 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
   };
 
   const { tools: mcpTools, close } = await connectTools(db, eater, {
-    before(name, args) {
+    async before(name, args) {
+      if (name === "preview_order" && limit) {
+        const { total } = await viewCart(db, eater);
+        if (total > limit) {
+          return { refuse: `The cart is ₹${total} but the user's limit is ₹${limit}. Find something within the limit, or remove the dish, tell the user the lowest price you found and ask whether to go above it.` };
+        }
+      }
       if (name !== "place_order") return args;
       if (!approved) return { refuse: "The user has not said yes to a preview yet. Show the preview and wait for their reply." };
       const confirmation_id = approved;
@@ -110,8 +127,8 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
           emit({ type: "order", order: data.order });
         } else if (ok) showPreview(data, true);
       }
-      if (limit && ok && (CART_CHANGES.has(name) || name === "preview_order") && data.total > limit) {
-        return { warning: `The total ₹${data.total} is above the ₹${limit} limit the user just gave. Fix the cart, or tell them.` };
+      if (limit && ok && CART_CHANGES.has(name) && data.total > limit) {
+        return { warning: `The total ₹${data.total} is above the user's ₹${limit} limit, so it cannot be previewed.` };
       }
     },
   });
@@ -120,7 +137,7 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
   const history = recentTurns(chat.messages as ModelMessage[]);
   const fresh: ModelMessage[] = [{ role: "user", content: text }];
   const usage: Usage[] = [];
-  const instructions = `${INSTRUCTIONS}\n\nNOW\n${situation(eater, cart, usual, now, Boolean(pending))}`;
+  const instructions = `${INSTRUCTIONS}\n\nNOW\n${situation(eater, cart, usual, now, Boolean(pending), limit)}`;
   const mustPlace = Boolean(approved);
   const { place_order: placeOrder, ...otherTools } = mcpTools;
   let reply = "";
@@ -128,16 +145,15 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
 
   async function step(index: number): Promise<boolean> {
     let failure: unknown;
-    const failed = new Set<string>();
-    // Every model gets two tries, because "busy" answers often clear within a few seconds.
-    for (let attempt = 0; attempt < models.length * 2; attempt++) {
+    const failures = new Map<string, number>();
+    const waitedBefore = waited;
+    // Rate limits are limited by time. Other failures are limited by the number of tries.
+    for (let next = nextModel(models, failures); next; next = nextModel(models, failures)) {
       signal?.throwIfAborted();
-      if (attempt === models.length) failed.clear();
-      const { name, model, wait } = nextModel(models, failed);
-      const pause = Math.max(wait, attempt >= models.length ? 1000 : 0);
-      if (pause > env.MODEL_MAX_WAIT_SECONDS * 1000) break;
-      if (pause) await new Promise((r) => setTimeout(r, pause));
-      waited += pause;
+      const { name, model, wait } = next;
+      if (waited - waitedBefore + wait > env.MODEL_MAX_WAIT_SECONDS * 1000) break;
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      waited += wait;
       const before = reply.length;
       const toolsBefore = tools.length;
       try {
@@ -171,8 +187,7 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
         return more;
       } catch (err) {
         failure = err;
-        failed.add(name);
-        noteFailure(name, err);
+        if (!overQuota(name, err)) failures.set(name, (failures.get(name) ?? 0) + 1);
         console.warn(`Genie: ${name} failed: ${err instanceof Error ? err.message.slice(0, 160) : err}`);
         // A tool already ran, so repeating the step could repeat its effect. Finish with what we have.
         if (tools.length > toolsBefore) return false;
@@ -203,8 +218,8 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
     const messages = complete ? [...history, ...fresh] : history;
     const log: ChatEntry[] = [...chat.log, { kind: "user", text }, { kind: "assistant", text: reply.trim(), tools }, ...cards];
     await db.update(conversations)
-      .set({ messages, log: log.slice(-100), needs, pendingConfirmationId: pending, updatedAt: new Date() })
+      .set({ messages, log: log.slice(-100), needs, pendingConfirmationId: pending, spendLimit: ordered ? null : limit, updatedAt: new Date() })
       .where(eq(conversations.userId, user.id));
   }
-  emit({ type: "done", usage, milliseconds: Math.round(performance.now() - started), waited });
+  emit({ type: "done", usage, milliseconds: Math.round(performance.now() - started), waited: Math.round(waited) });
 }

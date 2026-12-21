@@ -40,7 +40,7 @@ function summarize(name: string, args: Record<string, any>, ok: boolean, data: R
  * `before` may veto a call or change its arguments. `after` sees every result.
  */
 export async function connectTools(db: Db, user: AuthedUser, hooks: {
-  before: (name: string, args: Record<string, unknown>) => Record<string, unknown> | { refuse: string };
+  before: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown> | { refuse: string }>;
   after: (outcome: ToolOutcome) => Record<string, unknown> | undefined;
 }) {
   const server = createMcpServer(db, user);
@@ -51,7 +51,7 @@ export async function connectTools(db: Db, user: AuthedUser, hooks: {
   // A model can request several tools at once. Running them in order keeps "add, then preview" correct.
   let queue: Promise<unknown> = Promise.resolve();
   const run = async (name: string, given: Record<string, unknown>) => {
-    const args = hooks.before(name, given);
+    const args = await hooks.before(name, given);
     let ok = false;
     let data: Record<string, any>;
     if (typeof args.refuse === "string") {

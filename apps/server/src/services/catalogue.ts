@@ -60,9 +60,22 @@ function hasAllWords(text: string, needles: string[]) {
 
 const DISHES_PER_RESTAURANT = 5;
 
+/** States why a search came back empty, so that an agent does not have to guess. */
+function whyNothing(hidden: { allergen: number; diet: number; closedRestaurant: number }, blockedBy: string[], city: string) {
+  const reasons = [
+    hidden.allergen && `${hidden.allergen} contain an allergen the user avoids (${blockedBy.join(", ").replaceAll("_", " ") || "by name"})`,
+    hidden.diet && `${hidden.diet} do not fit the diet`,
+    hidden.closedRestaurant && `${hidden.closedRestaurant} are at closed restaurants`,
+  ].filter(Boolean);
+  return reasons.length
+    ? `Matching dishes exist in ${city} but none can be ordered: ${reasons.join("; ")}. Tell the user this reason.`
+    : `No dish in ${city} matches these filters.`;
+}
+
 /** Finds dishes the user can safely order in their city, grouped by restaurant. */
 export async function searchRestaurants(db: Db, user: AuthedUser, f: SearchFilters) {
   const extraAllergens = normalizeAllergens(f.excludeAllergens ?? []);
+  const allAvoided = new Set([...user.profile.allergens, ...extraAllergens]);
   const queryWords = words(f.query ?? "");
   const nameWords = words(f.restaurantName ?? "");
   // A city has about 500 dishes, so filtering here keeps the safety rules in one place at little cost.
@@ -74,6 +87,7 @@ export async function searchRestaurants(db: Db, user: AuthedUser, f: SearchFilte
   const groups = new Map<string, { restaurant: Restaurant; matches: Match[] }>();
   // Lets the agent say why something is missing instead of claiming it does not exist.
   const hidden = { allergen: 0, diet: 0, closedRestaurant: 0 };
+  const blockedBy = new Set<string>();
 
   for (const { dishes: d, restaurants: r } of rows) {
     const eta = d.prepMinutes + travelMinutes(r, user.profile);
@@ -91,7 +105,10 @@ export async function searchRestaurants(db: Db, user: AuthedUser, f: SearchFilte
       ...violations(d, user.profile),
       ...violations(d, { diet: f.diet ?? "nonveg", allergens: extraAllergens }),
     ];
-    if (problems.some((p) => p.code === "ALLERGEN")) hidden.allergen++;
+    if (problems.some((p) => p.code === "ALLERGEN")) {
+      hidden.allergen++;
+      dishAllergens(d).filter((a) => allAvoided.has(a)).forEach((a) => blockedBy.add(a));
+    }
     else if (problems.length) hidden.diet++;
     else if (!r.isOpen) hidden.closedRestaurant++;
     else {
@@ -112,6 +129,7 @@ export async function searchRestaurants(db: Db, user: AuthedUser, f: SearchFilte
   return {
     city, appliedProfile: { diet, allergens, budget, unverifiableAllergens: unverifiableAllergens(allergens) },
     totalRestaurants: results.length, restaurants: results.slice(0, f.limit), hidden,
+    note: results.length ? null : whyNothing(hidden, [...blockedBy], city),
   };
 }
 

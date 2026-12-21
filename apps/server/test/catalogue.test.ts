@@ -9,7 +9,7 @@ afterAll(() => t.close());
 const rawById = new Map(rawDishes.map((d) => [d.id, d]));
 type Found = { id: string; isOpen: boolean; city: string; rating: number; matchCount: number; travelMinutes: number; dishes: { id: string; price: number; etaMinutes: number }[] };
 const all = async (profile: object, query: object = {}) =>
-  (await (await t.user(profile)).get("/restaurants", { limit: 20, ...query })).body as { restaurants: Found[]; hidden: Record<string, number>; totalRestaurants: number };
+  (await (await t.user(profile)).get("/restaurants", { limit: 20, ...query })).body as { restaurants: Found[]; hidden: Record<string, number>; totalRestaurants: number; note: string | null };
 
 const PROFILES = [
   { diet: "veg", allergens: ["peanut"], city: "Bengaluru" },
@@ -73,7 +73,8 @@ test("search filters can narrow the profile diet but never widen it", async () =
 });
 
 test("a dish hidden for safety is reported as hidden, not missing", async () => {
-  const { restaurants, hidden } = await all({ diet: "nonveg", allergens: ["shellfish"], city: "Chennai" }, { query: "prawn curry" });
+  const { restaurants, hidden, note } = await all({ diet: "nonveg", allergens: ["shellfish"], city: "Chennai" }, { query: "prawn curry" });
+  expect(note).toContain("shellfish");
   expect(restaurants).toEqual([]);
   expect(hidden.allergen).toBeGreaterThan(0);
 });

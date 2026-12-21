@@ -1,4 +1,4 @@
-/** Checks a deployed server end to end. Usage: npm run check:live -- https://twiggy-server.onrender.com */
+/** Checks a deployed server end to end. Usage: npm run check:live -- https://twiggy-genie-t95x.onrender.com */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";

@@ -43,3 +43,11 @@ export function statedLimit(text: string): number | undefined {
     /(?:rs\.?|₹)?\s*(\d{2,6})\s*(?:rs|rupees|rupaye)?\s*(?:se kam|ke andar|tak)\b/i.exec(text);
   return match ? Number(match[1]) : undefined;
 }
+
+const RAISES = /\b(?:make it|add|one more|another|extra|double|aur|for (?:two|three|four|\d+)|\d+ (?:of|plates?)|go (?:over|above|higher)|(?:over|above|more than) (?:it|that|the|my|budget)|higher|increase|raise|spend more|costs? more|any price|(?:price|budget|limit) (?:does ?n[o']?t|is not|no) (?:matter|\w+ issue|issue)|zyada chalega)\b/i;
+
+/** Whether the user is asking for more than their earlier limit covered, or lifting it. */
+export function liftsLimit(text: string, lastReply: string) {
+  const agreedToMore = isClearYes(text) && /₹|budget|limit|higher|above/i.test(lastReply) && lastReply.includes("?");
+  return RAISES.test(text) || agreedToMore;
+}
