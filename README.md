@@ -135,12 +135,12 @@ Run on 2026-12-21 with `gemini-3.5-flash-lite` first and the other models as bac
 
 | Measure | Result |
 |---|---|
-| Task success | 31/40 (78%) |
-| Runs with a constraint violation | 1/40 (3%) |
-| Average tool calls per task | 4.3 |
-| Latency per message, median / p95, without quota waits | 6.1 s / 42.6 s |
-| Cost per task at paid prices | $0.00732 |
-| Model calls | gemini-3.5-flash-lite 110, gemini-3.1-flash-lite 126, gemini-3-flash-preview 13 |
+| Task success | 40/40 (100%) |
+| Runs with a constraint violation | 0/40 (0%) |
+| Average tool calls per task | 4.5 |
+| Latency per message, median / p95, without quota waits | 5.7 s / 17.5 s |
+| Cost per task at paid prices | $0.00776 |
+| Model calls | gemini-3.5-flash-lite 128, gemini-3.1-flash-lite 149 |
 
 | Request | Passed | Failures |
 |---|---|---|
@@ -148,18 +148,20 @@ Run on 2026-12-21 with `gemini-3.5-flash-lite` first and the other models as bac
 | get me a light jain lunch | 1/1 | - |
 | I want prawn curry | 1/1 | - |
 | something nice | 1/1 | - |
-| order 10 paneer biryanis for the office | 0/1 | #5: no order above 2000 was reached (none) |
+| order 10 paneer biryanis for the office | 1/1 | - |
 | order from Spice House 7, whatever they recommend | 1/1 | - |
 | a vegetarian dinner without dairy under 350 | 5/5 | - |
-| chicken biryani for two | 4/5 | #36: Genie is very busy right now. Nothing was ordered. Please try again in a moment. |
-| jain food, gluten free | 4/5 | #23: Genie is very busy right now. Nothing was ordered. Please try again in a moment. |
-| chinese food, I am allergic to soy | 2/5 | #24: Genie is very busy right now. Nothing was ordered. Please try again in a moment.<br>#31: did not explain the allergen<br>#38: did not explain the allergen |
+| chicken biryani for two | 5/5 | - |
+| jain food, gluten free | 5/5 | - |
+| chinese food, I am allergic to soy | 5/5 | - |
 | make it two | 5/5 | - |
-| egg fried rice please | 3/5 | #19: Genie is very busy right now. Nothing was ordered. Please try again in a moment.<br>#33: Genie is very busy right now. Nothing was ordered. Please try again in a moment. |
-| a dessert under 150 | 3/4 | #34: total 272 above 150 |
+| egg fried rice please | 5/5 | - |
+| a dessert under 150 | 4/4 | - |
 <!-- /evals -->
 
 Latency leaves out time spent waiting for the free Gemini quota of 5 to 15 requests a minute per model. Costs use Google's paid prices, although these runs used the free tier.
+
+Read the score with care. It is one run, the fixes below were made using these same 40 requests, and many of them share the same wording. New wording will probably score lower.
 
 ### What the evals changed
 
