@@ -2,7 +2,7 @@ import { type LanguageModel, type ModelMessage, streamText } from "ai";
 import { eq } from "drizzle-orm";
 import { type AuthedUser, withExtraNeeds } from "../auth/middleware.ts";
 import type { Db } from "../db/client.ts";
-import { type ChatEntry, conversations } from "../db/schema.ts";
+import { carts, type ChatEntry, conversations } from "../db/schema.ts";
 import { tighten } from "../domain/guardrails.ts";
 import { viewCart } from "../services/cart.ts";
 import { usualDishes } from "../services/orders.ts";
@@ -63,6 +63,11 @@ export async function loadConversation(db: Db, userId: string) {
   return row!;
 }
 
+async function cartVersion(db: Db, userId: string) {
+  const [cart] = await db.select({ version: carts.version }).from(carts).where(eq(carts.userId, userId));
+  return cart!.version;
+}
+
 /** Keeps the latest turns whole, so every tool result still follows the call it answers. */
 function recentTurns(messages: ModelMessage[]) {
   const starts = messages.flatMap((m, i) => (m.role === "user" ? [i] : []));
@@ -78,9 +83,12 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
   const needs = tighten({ diet: "nonveg", ...chat.needs }, statedNeeds(text));
   const eater = withExtraNeeds(user, needs);
   const lastReply = chat.log.findLast((e) => e.kind === "assistant")?.text ?? "";
-  // A limit holds until the user gives another one, asks for more, or the order is placed.
+  // A limit restricts what Genie picks. It holds until the user gives another one, asks for more, places the
+  // order, or changes the cart without Genie (in the cart panel, through a friend, or from another assistant).
+  const changedByPerson = chat.cartVersion !== null && chat.cartVersion !== (await cartVersion(db, user.id));
   const agreesToPreview = chat.pendingConfirmationId !== null && isClearYes(text);
-  const limit = statedLimit(text) ?? (!agreesToPreview && liftsLimit(text, lastReply) ? null : chat.spendLimit);
+  const limit = statedLimit(text) ??
+    (changedByPerson || (!agreesToPreview && liftsLimit(text, lastReply)) ? null : chat.spendLimit);
 
   // The user can only agree to a preview that was on screen before this message.
   let approved = agreesToPreview ? chat.pendingConfirmationId! : undefined;
@@ -218,7 +226,8 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
     const messages = complete ? [...history, ...fresh] : history;
     const log: ChatEntry[] = [...chat.log, { kind: "user", text }, { kind: "assistant", text: reply.trim(), tools }, ...cards];
     await db.update(conversations)
-      .set({ messages, log: log.slice(-100), needs, pendingConfirmationId: pending, spendLimit: ordered ? null : limit, updatedAt: new Date() })
+      .set({ messages, log: log.slice(-100), needs, pendingConfirmationId: pending, spendLimit: ordered ? null : limit,
+        cartVersion: await cartVersion(db, user.id), updatedAt: new Date() })
       .where(eq(conversations.userId, user.id));
   }
   emit({ type: "done", usage, milliseconds: Math.round(performance.now() - started), waited: Math.round(waited) });

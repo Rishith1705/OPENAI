@@ -134,6 +134,14 @@ test("a stated limit is remembered and blocks a dearer preview until the user li
   expect(await previews("yes", again())).toBe(1);
 });
 
+test("a limit does not block dishes that people add themselves", async () => {
+  const c = await chatter();
+  expect((await c.say(`a dish under ${safe.price}`, addAndPreview())).of("preview")).toHaveLength(1);
+  await request(t.app).post("/api/cart/items").set(c.auth).send({ dishId: safe.id });
+  const { of } = await c.say("show me the preview", [{ call: [["preview_order", {}]] }, { say: "Here it is." }]);
+  expect(of("preview")).toMatchObject([{ preview: { total: safe.price * 2 } }]);
+});
+
 test("a failing model hands over to the next without repeating anything", async () => {
   const c = await chatter();
   const { events, of } = await c.say("get me something", [

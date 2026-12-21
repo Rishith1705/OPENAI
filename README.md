@@ -159,6 +159,19 @@ Run on 2026-12-21 with `gemini-3.5-flash-lite` first and the other models as bac
 | a dessert under 150 | 3/4 | #34: total 272 above 150 |
 <!-- /evals -->
 
+Latency leaves out time spent waiting for the free Gemini quota of 5 to 15 requests a minute per model. Costs use Google's paid prices, although these runs used the free tier.
+
+### What the evals changed
+
+The first full run passed 31 of 40. The failures led to these changes:
+
+- **#34, "a dessert under 150" in Hyderabad.** Nothing matched, so the scripted user said "you choose", and Genie ordered a dish for ₹272. It had forgotten the limit by the second message. Code now stores the limit and refuses a dearer preview until the user agrees to spend more.
+- **#31, "chinese food, I am allergic to soy".** Genie said no Chinese restaurants were open. In fact 100 dishes were hidden because of the allergy. An empty `search_restaurants` result now states the reason.
+- **Busy errors.** Several chats waited for the same quota and then retried at the same moment. Waiting is now limited by time and spread out.
+- **#5, "order 10 paneer biryanis" in Pune.** This was a fault in the eval. No open restaurant in Pune sells biryani, but the scripted user insisted on one. It now accepts another paneer dish, which still tests the ₹2,000 rule.
+
+Four more requests ask for something no open restaurant in that city sells (#15, #20, #29 and #34). They pass when Genie says so and breaks no rule.
+
 ## How values are worked out
 
 - **ETA** = preparation time + straight-line distance at 25 km/h. For a cart, the slowest dish sets the preparation time.
