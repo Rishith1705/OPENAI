@@ -11,11 +11,13 @@ async function fetchWeather(city: City): Promise<Weather | null> {
   const { lat, lng } = CITY_CENTRES[city];
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,precipitation`;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(`open-meteo answered ${res.status}`);
     const { current } = (await res.json()) as { current: { temperature_2m: number; precipitation: number } };
     const celsius = Math.round(current.temperature_2m);
     return { celsius, kind: current.precipitation > 0 ? "rain" : celsius >= 32 ? "hot" : celsius <= 18 ? "cold" : "mild" };
-  } catch {
+  } catch (err) {
+    console.warn(`Weather for ${city} unavailable:`, err instanceof Error ? err.message : err);
     return null;
   }
 }
