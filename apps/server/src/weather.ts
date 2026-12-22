@@ -4,7 +4,8 @@ import { type City, CITY_CENTRES } from "./domain/cities.ts";
 export type Weather = { kind: "rain" | "hot" | "cold" | "mild"; celsius: number };
 
 const KEEP_MS = 30 * 60_000;
-const cache = new Map<City, { at: number; value: Promise<Weather | null> }>();
+const RETRY_MS = 10 * 60_000;
+const cache = new Map<City, { /** When to ask again. */ at: number; value: Promise<Weather | null> }>();
 
 async function fetchWeather(city: City): Promise<Weather | null> {
   // Only the city centre is sent, never a user's address.
@@ -26,11 +27,11 @@ async function fetchWeather(city: City): Promise<Weather | null> {
 export async function weatherIn(city: City): Promise<Weather | null> {
   if (env.NODE_ENV === "test") return null;
   const known = cache.get(city);
-  if (known && Date.now() - known.at < KEEP_MS) return known.value;
+  if (known && Date.now() < known.at) return known.value;
   const value = fetchWeather(city);
-  cache.set(city, { at: Date.now(), value });
-  // Try again next time instead of remembering a failure.
-  if ((await value) === null) cache.delete(city);
+  cache.set(city, { at: Date.now() + KEEP_MS, value });
+  // A failure is remembered for less time, but long enough not to repeat a refused request on every visit.
+  if ((await value) === null) cache.set(city, { at: Date.now() + RETRY_MS, value });
   return value;
 }
 
