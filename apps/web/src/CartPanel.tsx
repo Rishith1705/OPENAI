@@ -1,30 +1,28 @@
 import { useState } from "react";
 import { api, type Cart, type Group, type Live, type Order } from "./api.ts";
+import { DishArt } from "./DishArt.tsx";
 import { statusText } from "./Home.tsx";
+import { Route } from "./Route.tsx";
 
-const STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
+const CAN_CANCEL = ["PLACED", "ACCEPTED", "PREPARING"];
 
 function Tracker({ order, onError }: { order: Order; onError: (text: string) => void }) {
-  const reached = STAGES.indexOf(order.status);
-  const canCancel = reached >= 0 && reached < STAGES.indexOf("OUT_FOR_DELIVERY");
   return (
     <li className="order">
       <p><strong>{order.restaurant.name}</strong> <span className="muted">₹{order.total}</span></p>
       <p className="muted">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
-      {order.status !== "CANCELLED" && (
-        <div className="progress" role="img" aria-label={`Step ${reached + 1} of ${STAGES.length}`}>
-          {STAGES.map((s, i) => <span key={s} className={i <= reached ? "done" : ""} />)}
-        </div>
-      )}
+      {order.status !== "CANCELLED" && <Route order={order} />}
       <p className="row"><span>{statusText(order)}</span>
-        {canCancel && <button className="quiet" onClick={() =>
+        {CAN_CANCEL.includes(order.status) && <button className="quiet" onClick={() =>
           api("POST", `/orders/${order.id}/cancel`).catch((e: Error) => onError(e.message))}>Cancel order</button>}
       </p>
     </li>
   );
 }
 
-export function CartPanel({ live, onCart, onGroup }: { live: Live | null; onCart: (cart: Cart) => void; onGroup: (group: Group) => void }) {
+export function CartPanel({ live, busy, onReview, onCart, onGroup }: {
+  live: Live | null; busy: boolean; onReview: () => void; onCart: (cart: Cart) => void; onGroup: (group: Group) => void;
+}) {
   const [problem, setProblem] = useState("");
   const [copied, setCopied] = useState(false);
   if (!live) return <p className="muted">Loading your cart…</p>;
@@ -53,12 +51,13 @@ export function CartPanel({ live, onCart, onGroup }: { live: Live | null; onCart
     <>
       <section>
         <h2>Cart</h2>
-        {cart.items.length === 0 ? <p className="muted">Nothing here yet. Tell Genie what you feel like.</p> : (
+        {cart.items.length === 0 ? <p className="muted">Nothing here yet. Tell Genie what you feel like, or add a dish it finds.</p> : (
           <>
             <p className="muted">{cart.restaurant?.name}, about {cart.etaMinutes} min</p>
             <ul className="lines">
               {cart.items.map((item) => (
                 <li key={item.dishId}>
+                  <DishArt name={item.name} size={40} />
                   <span className="dish">{item.name}</span>
                   <span className="stepper">
                     <button aria-label={`One less ${item.name}`} onClick={() => setQuantity(item.dishId, item.quantity - 1)}>−</button>
@@ -72,6 +71,7 @@ export function CartPanel({ live, onCart, onGroup }: { live: Live | null; onCart
             <p className="total"><span>Total</span><strong>₹{cart.total}</strong></p>
             {cart.overBudget && <p className="warn">₹{cart.total - cart.budget!} over your usual ₹{cart.budget} budget.</p>}
             {cart.needsSecondConfirmation && <p className="warn">Above ₹2,000, Genie asks you to confirm twice.</p>}
+            <button className="primary" disabled={busy} onClick={onReview}>Review order</button>
             <button className="secondary" onClick={share}>{copied ? "Link copied" : group ? "Copy the group link" : "Order with friends"}</button>
           </>
         )}

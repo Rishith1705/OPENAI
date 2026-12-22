@@ -20,7 +20,11 @@ export type Preview = {
   confirmation_id: string; restaurant: { name: string }; total: number; eta_minutes: number; deliver_to: string;
   over_budget: boolean; budget: number | null; items: { dish_id: string; name: string; quantity: number; line_total: number }[];
 };
-export type ToolNote = { name: string; summary: string; ok: boolean };
+export type DishCard = { id: string; name: string; price: number; rating: number; spice: number; vegType: string; eta: number; restaurant: string };
+export type Hidden = { allergen: number; diet: number };
+export type ToolNote = { name: string; summary: string; ok: boolean; dishes?: DishCard[]; hidden?: Hidden };
+/** The rules in force for this chat: the profile, tightened by what the user has said. */
+export type Rules = { diet: Diet; allergens: string[]; limit: number | null };
 export type Entry =
   | { kind: "user"; text: string }
   | { kind: "assistant"; text: string; tools: ToolNote[]; working?: boolean }
@@ -37,9 +41,11 @@ export const session = {
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -59,7 +65,7 @@ async function request(method: string, path: string, body?: unknown, signal?: Ab
   if (!res.ok) {
     const { error } = await res.json().catch(() => ({ error: undefined }));
     const detail = error?.issues?.map((i: { message: string }) => i.message).join(". ");
-    throw new ApiError(res.status, detail || error?.message || "Something went wrong");
+    throw new ApiError(res.status, detail || error?.message || "Something went wrong", error?.code);
   }
   return res;
 }

@@ -90,12 +90,16 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 ## What Genie does
 
 - Streams its reply and shows each tool call in plain words, next to a live cart.
+- Shows the dishes it found as cards that can be added straight to the cart.
+- Shows a safety check beside the chat: the diet and allergies in force, any spending limit you gave, how many dishes the last search hid, and whether ordering is locked. It only displays these rules. The server enforces them.
+- Draws each delivery on a small map, from the order's own timeline.
+- The welcome page has five one-click test orders that try to trip Genie up: an allergy, an order above ₹2,000, a restaurant with hidden instructions, a request to skip confirmation, and Hinglish.
 - Handles follow-ups such as "make it two" or "swap the paneer for something less spicy".
 - Asks one question when a request is too vague, and otherwise acts.
 - Shows a preview and orders only after a clear yes. Code makes that decision, not the model.
 - Pushes order progress into the chat, including changes made from other MCP clients.
 - Remembers past orders, so "my usual" works.
-- Bonus: voice in and out (Chrome or Edge), Hinglish, suggestions by time of day, and group orders where friends add dishes from a shared link.
+- Bonus: voice in and out (Chrome or Edge), Hinglish, suggestions by time of day and by the weather in your city, and group orders where friends add dishes from a shared link.
 
 ## MCP tools
 

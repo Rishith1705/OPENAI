@@ -78,5 +78,5 @@ export function useProfile(initial: ProfileInput | Profile) {
       </label>
     </>
   );
-  return { fields, value };
+  return { fields, value, avoiding: picked, avoid: (allergens: string[]) => set({ allergens }) };
 }

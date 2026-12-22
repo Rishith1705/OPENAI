@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { type Added, api } from "./api.ts";
+import { DishArt, VegMark } from "./DishArt.tsx";
 import { AllergenPicker } from "./ProfileForm.tsx";
 
 type Dish = { id: string; name: string; price: number; vegType: string; spiceLevel: number; allergens: string[] };
@@ -44,8 +45,9 @@ export function Guest({ code }: { code: string }) {
       <ul className="menu">
         {menu.map((dish) => (
           <li key={dish.id}>
-            <span><strong>{dish.name}</strong>
-              <small className="muted">{[dish.vegType === "nonveg" ? "non-veg" : dish.vegType, dish.spiceLevel >= 4 ? "very spicy" : dish.spiceLevel >= 3 ? "spicy" : "mild", ...dish.allergens.map((a) => `has ${a.replaceAll("_", " ")}`)].join(", ")}</small>
+            <DishArt name={dish.name} size={52} />
+            <span><VegMark type={dish.vegType} /> <strong>{dish.name}</strong>
+              <small className="muted">{[dish.spiceLevel >= 4 ? "very spicy" : dish.spiceLevel >= 3 ? "spicy" : "mild", ...dish.allergens.map((a) => `has ${a.replaceAll("_", " ")}`)].join(", ")}</small>
             </span>
             <span>₹{dish.price}</span>
             <button className="secondary" disabled={busy !== ""} onClick={() => add(dish)}>{busy === dish.id ? "Adding…" : "Add"}</button>

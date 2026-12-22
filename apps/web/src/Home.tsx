@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type ApiError, type Live, type Me, type Order, type Profile, stream } from "./api.ts";
+import { api, type ApiError, type Cart, type Live, type Me, type Order, type Profile, stream } from "./api.ts";
 import { CartPanel } from "./CartPanel.tsx";
 import { Chat } from "./Chat.tsx";
+import type { Demo } from "./demos.ts";
 import { useProfile } from "./ProfileForm.tsx";
+import { type ChatState, Safety } from "./Safety.tsx";
 
 const STATUS: Record<string, string> = {
   ACCEPTED: "accepted your order", PREPARING: "is preparing your food", OUT_FOR_DELIVERY: "has sent your food out for delivery",
@@ -36,11 +38,13 @@ function ProfileDialog({ me, onSaved, onClose }: { me: Me; onSaved: (profile: Pr
   );
 }
 
-export function Home({ me, onProfile, onSignOut }: { me: Me; onProfile: (profile: Profile) => void; onSignOut: () => void }) {
+export function Home({ me, demo, onProfile, onSignOut }: { me: Me; demo?: Demo; onProfile: (profile: Profile) => void; onSignOut: () => void }) {
   const [live, setLive] = useState<Live | null>(null);
   const [connected, setConnected] = useState(true);
   const [editing, setEditing] = useState(false);
   const [showCart, setShowCart] = useState(false);
+  const [chat, setChat] = useState<ChatState>({ lock: "locked", busy: false });
+  const [request, setRequest] = useState<{ id: number; text: string } | null>(null);
   const [note, setNote] = useState<{ id: string; text: string } | null>(null);
   const seen = useRef(new Map<string, string>());
   const signOut = useRef(onSignOut);
@@ -78,6 +82,8 @@ export function Home({ me, onProfile, onSignOut }: { me: Me; onProfile: (profile
   }, [receive]);
 
   const count = live?.cart.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
+  const onCart = (cart: Cart) => setLive((l) => l && { ...l, cart });
+  const review = () => { setRequest({ id: Date.now(), text: "Show me the order preview" }); setShowCart(false); };
   return (
     <div className="home">
       <header>
@@ -91,9 +97,10 @@ export function Home({ me, onProfile, onSignOut }: { me: Me; onProfile: (profile
         <button className="quiet" onClick={onSignOut}>Log out</button>
       </header>
       {!connected && <p className="banner" role="status">Reconnecting to live updates…</p>}
-      <Chat note={note} name={me.name} />
+      <Chat note={note} name={me.name} profile={me.profile} cart={live?.cart} demo={demo} request={request} onCart={onCart} onState={setChat} />
       <aside className={showCart ? "open" : ""} aria-label="Cart and orders">
-        <CartPanel live={live} onCart={(cart) => setLive((l) => l && { ...l, cart })} onGroup={(group) => setLive((l) => l && { ...l, group })} />
+        <Safety chat={chat} />
+        <CartPanel live={live} busy={chat.busy} onReview={review} onCart={onCart} onGroup={(group) => setLive((l) => l && { ...l, group })} />
       </aside>
       {editing && <ProfileDialog me={me} onSaved={onProfile} onClose={() => setEditing(false)} />}
     </div>

@@ -7,11 +7,14 @@ import { loadConversation, type NamedModel, runTurn } from "../agent/turn.ts";
 import { currentUser, requireUser } from "../auth/middleware.ts";
 import type { Db } from "../db/client.ts";
 import { conversations } from "../db/schema.ts";
+import type { City } from "../domain/cities.ts";
+import { tighten } from "../domain/guardrails.ts";
 import { AppError } from "../errors.ts";
 import { viewCart } from "../services/cart.ts";
 import { groupStatus } from "../services/group.ts";
 import { listOrders, usualDishes } from "../services/orders.ts";
 import { openStream } from "../sse.ts";
+import { weatherIdea, weatherIn } from "../weather.ts";
 
 const POLL_MS = 3000;
 const chatBody = z.object({ message: z.string().trim().min(1).max(1000) });
@@ -37,8 +40,10 @@ export function chatRoutes(db: Db, models: NamedModel[]) {
   router.use(["/chat", "/events", "/suggestions"], requireUser(db));
 
   router.get("/chat", async (_req, res) => {
-    const chat = await loadConversation(db, currentUser(res).id);
-    res.json({ log: chat.log, awaitingYes: chat.pendingConfirmationId !== null });
+    const user = currentUser(res);
+    const chat = await loadConversation(db, user.id);
+    const { diet, allergens } = tighten(user.profile, chat.needs);
+    res.json({ log: chat.log, awaitingYes: chat.pendingConfirmationId !== null, rules: { diet, allergens, limit: chat.spendLimit } });
   });
 
   router.delete("/chat", async (_req, res) => {
@@ -68,9 +73,11 @@ export function chatRoutes(db: Db, models: NamedModel[]) {
   });
 
   router.get("/suggestions", async (_req, res) => {
-    const usual = (await usualDishes(db, currentUser(res)))[0];
+    const user = currentUser(res);
+    const [[usual], weather] = await Promise.all([usualDishes(db, user), weatherIn(user.profile.city as City)]);
     const time = partOfDay(new Date());
-    res.json({ time, ideas: [...(usual ? [`My usual ${usual.name} from ${usual.restaurant}`] : []), ...IDEAS[time]!].slice(0, 4) });
+    const personal = [usual && `My usual ${usual.name} from ${usual.restaurant}`, weatherIdea(weather, user.profile.city)].filter(Boolean);
+    res.json({ time, weather, ideas: [...personal, ...IDEAS[time]!].slice(0, 4) });
   });
 
   /** Pushes the cart and recent orders whenever they change, from whichever client changed them. */

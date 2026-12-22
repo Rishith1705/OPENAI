@@ -117,9 +117,15 @@ export const orders = pgTable("orders", {
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
 }, (t) => [index("orders_user_placed_idx").on(t.userId, t.placedAt)]);
 
+export type DishCard = {
+  id: string; name: string; price: number; rating: number; spice: number; vegType: string; eta: number; restaurant: string;
+};
+/** What the user sees of one tool call. */
+export type ToolNote = { name: string; summary: string; ok: boolean; dishes?: DishCard[]; hidden?: { allergen: number; diet: number } };
+
 export type ChatEntry =
   | { kind: "user"; text: string }
-  | { kind: "assistant"; text: string; tools: { name: string; summary: string; ok: boolean }[] }
+  | { kind: "assistant"; text: string; tools: ToolNote[] }
   | { kind: "preview"; preview: Record<string, unknown>; second: boolean }
   | { kind: "order"; order: Record<string, unknown> };
 

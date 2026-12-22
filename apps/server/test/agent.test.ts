@@ -178,7 +178,7 @@ test("the chat survives a reload, and a new chat forgets it", async () => {
   expect(chat.awaitingYes).toBe(true);
   expect(chat.log.map((e: any) => e.kind)).toEqual(["user", "assistant", "preview"]);
   await request(t.app).delete("/api/chat").set(c.auth);
-  expect(await c.get("/chat")).toEqual({ log: [], awaitingYes: false });
+  expect(await c.get("/chat")).toMatchObject({ log: [], awaitingYes: false });
   await c.say("yes", [{ say: "Yes to what?" }]);
   expect(await c.orders()).toEqual([]);
 });
@@ -190,6 +190,17 @@ test("past orders become the user's usual", async () => {
   await c.say("hello", [{ say: "Hi" }]);
   expect(seen.at(-1)!.system).toContain(`Orders often: ${safe.name}`);
   expect((await c.get("/suggestions")).ideas[0]).toContain(safe.name);
+});
+
+test("search results reach the screen as cards, with the rules in force", async () => {
+  const c = await chatter({ diet: "veg", allergens: ["soy"], city: "Bengaluru" });
+  const { of } = await c.say("no peanuts, something under 300", [{ call: [["search_restaurants", { max_price: 300 }]] }, { say: "Here are a few." }]);
+  expect(of("rules")[0].rules).toEqual({ diet: "veg", allergens: ["peanut", "soy"], limit: 300 });
+  const [search] = of("tool");
+  expect(search.dishes.length).toBeGreaterThan(0);
+  expect(search.dishes.every((d: any) => d.price <= 300 && d.vegType === "veg")).toBe(true);
+  expect(search.hidden.allergen).toBeGreaterThan(0);
+  expect((await c.get("/chat")).rules).toEqual({ diet: "veg", allergens: ["peanut", "soy"], limit: 300 });
 });
 
 test("chat needs a login and a message", async () => {

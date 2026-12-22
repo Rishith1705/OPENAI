@@ -2,14 +2,14 @@ import { type LanguageModel, type ModelMessage, streamText } from "ai";
 import { eq } from "drizzle-orm";
 import { type AuthedUser, withExtraNeeds } from "../auth/middleware.ts";
 import type { Db } from "../db/client.ts";
-import { carts, type ChatEntry, conversations } from "../db/schema.ts";
+import { carts, type ChatEntry, conversations, type ToolNote } from "../db/schema.ts";
 import { tighten } from "../domain/guardrails.ts";
 import { viewCart } from "../services/cart.ts";
 import { usualDishes } from "../services/orders.ts";
 import { env } from "../env.ts";
 import { isClearYes, liftsLimit, statedLimit, statedNeeds } from "./language.ts";
 import { INSTRUCTIONS, situation } from "./prompt.ts";
-import { connectTools } from "./tools.ts";
+import { connectTools, dishCards } from "./tools.ts";
 
 const MAX_STEPS = 8;
 const TURNS_REMEMBERED = 6;
@@ -21,12 +21,15 @@ export type AgentEvent =
   | { type: "text"; text: string }
   /** Drop the text streamed since the last tool call: the model failed midway and another one is taking over. */
   | { type: "retry" }
-  | { type: "tool"; name: string; summary: string; ok: boolean; args: Record<string, unknown> }
+  | ({ type: "tool"; args: Record<string, unknown> } & ToolNote)
+  /** The rules in force for this chat, for display. The server enforces them on its own. */
+  | { type: "rules"; rules: Rules }
   | { type: "preview"; preview: Record<string, unknown>; second: boolean }
   | { type: "order"; order: Record<string, unknown> }
   /** `waited` is the part of the time spent waiting for a model's quota. */
   | { type: "done"; usage: Usage[]; milliseconds: number; waited: number };
 
+export type Rules = { diet: string; allergens: string[]; limit: number | null };
 export type NamedModel = { name: string; model: LanguageModel };
 
 /** When each rate-limited model may be tried again. Shared by all chats, because the quota is shared too. */
@@ -96,7 +99,9 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
   let ordered = false;
   let shownPreview: { total: number; second: boolean } | undefined;
 
-  const tools: { name: string; summary: string; ok: boolean }[] = [];
+  emit({ type: "rules", rules: { diet: eater.profile.diet, allergens: eater.profile.allergens, limit } });
+
+  const tools: ToolNote[] = [];
   const cards: ChatEntry[] = [];
   const showPreview = (preview: Record<string, any>, second: boolean) => {
     pending = preview.confirmation_id;
@@ -123,8 +128,13 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
       return { confirmation_id };
     },
     after({ name, args, ok, data, summary }) {
-      tools.push({ name, summary, ok });
-      emit({ type: "tool", name, summary, ok, args });
+      const note: ToolNote = { name, summary, ok };
+      if (name === "search_restaurants" && ok) {
+        note.dishes = dishCards(data);
+        note.hidden = { allergen: data.hidden.allergen, diet: data.hidden.diet };
+      }
+      tools.push(note);
+      emit({ type: "tool", ...note, args });
       if (CART_CHANGES.has(name) && ok) pending = null;
       if (name === "preview_order" && ok) showPreview(data, false);
       if (name === "place_order") {

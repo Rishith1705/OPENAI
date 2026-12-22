@@ -1,6 +1,10 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
-import { api, type Entry, type Preview, stream, type ToolNote } from "./api.ts";
+import { api, type Cart, type Entry, type Hidden, type Preview, type Profile, type Rules, stream, type ToolNote } from "./api.ts";
+import type { Demo } from "./demos.ts";
+import { DishArt } from "./DishArt.tsx";
+import { DishCards } from "./DishCards.tsx";
+import type { ChatState } from "./Safety.tsx";
 import { canListen, canSpeak, speak, useListening } from "./voice.ts";
 
 function Trace({ tools, working }: { tools: ToolNote[]; working?: boolean }) {
@@ -20,7 +24,7 @@ function PreviewCard({ preview, second, active, onYes }: { preview: Preview; sec
     <section className="preview" aria-label="Order preview">
       <h3>{second ? "Please confirm once more" : "Your order"}</h3>
       <p className="muted">{preview.restaurant.name}</p>
-      <ul>{preview.items.map((i) => <li key={i.dish_id}><span>{i.quantity} × {i.name}</span><span>₹{i.line_total}</span></li>)}</ul>
+      <ul>{preview.items.map((i) => <li key={i.dish_id}><DishArt name={i.name} size={34} /><span>{i.quantity} × {i.name}</span><span>₹{i.line_total}</span></li>)}</ul>
       <p className="total"><span>Total</span><strong>₹{preview.total}</strong></p>
       <p className="muted">About {preview.eta_minutes} min to {preview.deliver_to}</p>
       {second && <p className="warn">This is above ₹2,000, so nothing is ordered until you confirm again.</p>}
@@ -30,27 +34,53 @@ function PreviewCard({ preview, second, active, onYes }: { preview: Preview; sec
   );
 }
 
-export function Chat({ note, name }: { note: { id: string; text: string } | null; name: string }) {
+type Suggestions = { time: string; weather: { celsius: number } | null; ideas: string[] };
+const foundIn = (entry: Entry) => entry.kind === "assistant" ? entry.tools.findLast((t) => t.dishes?.length)?.dishes : undefined;
+
+export function Chat({ note, name, profile, cart, demo, request, onCart, onState }: {
+  note: { id: string; text: string } | null; name: string; profile: Profile; cart?: Cart; demo?: Demo;
+  /** A message sent by another part of the page, such as the cart. */
+  request: { id: number; text: string } | null;
+  onCart: (cart: Cart) => void; onState: (state: ChatState) => void;
+}) {
   const [log, setLog] = useState<Entry[]>([]);
   const [awaitingYes, setAwaitingYes] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [ideas, setIdeas] = useState<string[]>([]);
+  const [suggested, setSuggested] = useState<Suggestions>();
+  const [rules, setRules] = useState<Rules>();
+  const [watching, setWatching] = useState(Boolean(demo));
+  const started = useRef(false);
+  const opening = useRef(demo?.message);
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState("");
   const [aloud, setAloud] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
   const load = () => {
-    api<{ log: Entry[]; awaitingYes: boolean }>("GET", "/chat")
-      .then((chat) => { setLog(chat.log); setAwaitingYes(chat.awaitingYes); }).catch((e: Error) => setProblem(e.message));
-    api<{ ideas: string[] }>("GET", "/suggestions").then((s) => setIdeas(s.ideas)).catch(() => undefined);
+    api<{ log: Entry[]; awaitingYes: boolean; rules: Rules }>("GET", "/chat").then((chat) => {
+      // A message sent while this was loading is newer than what came back.
+      if (started.current) return;
+      setRules(chat.rules);
+      setLog(chat.log);
+      setAwaitingYes(chat.awaitingYes);
+      if (opening.current && !chat.log.length) void send(opening.current);
+    }).catch((e: Error) => setProblem(e.message));
+    api<Suggestions>("GET", "/suggestions").then(setSuggested).catch(() => undefined);
   };
   useEffect(load, []);
+  const firstProfile = useRef(profile);
+  useEffect(() => {
+    if (profile === firstProfile.current) return;
+    api<{ rules: Rules }>("GET", "/chat").then((chat) => setRules(chat.rules)).catch(() => undefined);
+    api<Suggestions>("GET", "/suggestions").then(setSuggested).catch(() => undefined);
+  }, [profile]);
+  useEffect(() => { if (request) void send(request.text); }, [request?.id]);
   useEffect(() => { if (note) setLog((l) => [...l, { kind: "status", text: note.text }]); }, [note?.id]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [log, busy]);
 
   async function send(message: string, spoken = false) {
     if (!message.trim() || busy) return;
+    started.current = true;
     setDraft("");
     setProblem("");
     setBusy(true);
@@ -67,6 +97,7 @@ export function Chat({ note, name }: { note: { id: string; text: string } | null
     try {
       await stream("POST", "/chat", { message }, (event) => {
         if (event.type === "text") reply.text += event.text;
+        else if (event.type === "rules") setRules(event.rules);
         else if (event.type === "retry") reply.text = reply.text.slice(0, stepStart);
         else if (event.type === "tool") { reply.tools.push(event); stepStart = reply.text.length; }
         else if (event.type === "preview") {
@@ -89,36 +120,54 @@ export function Chat({ note, name }: { note: { id: string; text: string } | null
 
   const voice = useListening(setDraft, (text) => void send(text, true));
   const lastPreview = log.findLastIndex((e) => e.kind === "preview");
+  const lastFound = log.findLastIndex((e) => foundIn(e));
+  const shown = lastPreview >= 0 ? (log[lastPreview] as Extract<Entry, { kind: "preview" }>) : undefined;
+  const hidden: Hidden | undefined = log.flatMap((e) => (e.kind === "assistant" ? e.tools : [])).findLast((t) => t.hidden)?.hidden;
+  useEffect(() => {
+    onState({ rules, hidden, busy, lock: !awaitingYes || busy || !shown ? "locked" : shown.second ? "second" : "waiting", total: shown?.preview.total });
+  }, [rules, hidden, busy, awaitingYes, shown]);
   const newChat = async () => {
     try {
       await api("DELETE", "/chat");
       setLog([]);
       setAwaitingYes(false);
+      setWatching(false);
+      started.current = false;
+      opening.current = undefined;
       load();
     } catch (err) { setProblem((err as Error).message); }
   };
 
   return (
     <main className="chat">
+      {demo && watching && (
+        <p className="watch"><span><strong>What to watch</strong> {demo.watch}</span>
+          <button className="quiet" onClick={() => setWatching(false)}>Got it</button></p>
+      )}
       <div className="log" aria-live="polite" aria-busy={busy}>
         {log.length === 0 && (
           <div className="empty">
             <h1>{name === "Eval user" ? "What would you like to eat?" : `What would you like to eat, ${name.split(" ")[0]}?`}</h1>
-            <div className="ideas">{ideas.map((idea) => <button key={idea} onClick={() => send(idea)}>{idea}</button>)}</div>
+            {suggested && <p className="muted now">{suggested.time[0]!.toUpperCase() + suggested.time.slice(1)} in {profile.city}{suggested.weather && `, ${suggested.weather.celsius}°C outside`}</p>}
+            <div className="ideas">{suggested?.ideas.map((idea) => (
+              <button key={idea} onClick={() => send(idea)}><DishArt name={idea} size={56} /><span>{idea}</span></button>
+            ))}</div>
           </div>
         )}
         {log.map((entry, i) => {
           if (entry.kind === "user") return <p key={i} className="said">{entry.text}</p>;
           if (entry.kind === "status") return <p key={i} className="status">{entry.text}</p>;
-          if (entry.kind === "order") return <p key={i} className="placed"><strong>Order placed</strong> with {entry.order.restaurant.name} for ₹{entry.order.total}</p>;
+          if (entry.kind === "order") return <p key={i} className="placed"><DishArt name="thali" size={40} /><span><strong>Order placed</strong> with {entry.order.restaurant.name} for ₹{entry.order.total}</span></p>;
           if (entry.kind === "preview") {
             return <PreviewCard key={i} preview={entry.preview} second={entry.second} active={awaitingYes && !busy && i === lastPreview}
               onYes={() => send("Yes, place the order")} />;
           }
+          const found = foundIn(entry);
           return (
             <div key={i} className="reply">
               <Trace tools={entry.tools} working={entry.working && !entry.text} />
               {entry.text ? <Markdown>{entry.text}</Markdown> : entry.working && !entry.tools.length && <p className="muted">Thinking…</p>}
+              {found && !entry.working && <DishCards dishes={found} cart={cart} active={i === lastFound && !busy} onCart={onCart} />}
             </div>
           );
         })}

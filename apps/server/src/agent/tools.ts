@@ -3,6 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { dynamicTool, jsonSchema, type ToolSet } from "ai";
 import type { AuthedUser } from "../auth/middleware.ts";
 import type { Db } from "../db/client.ts";
+import type { DishCard } from "../db/schema.ts";
 import { createMcpServer } from "../mcp/server.ts";
 
 export type ToolOutcome = { name: string; args: Record<string, unknown>; ok: boolean; data: Record<string, any>; summary: string };
@@ -33,6 +34,14 @@ function summarize(name: string, args: Record<string, any>, ok: boolean, data: R
     case "list_orders": return `Looked at ${plural(data.orders.length, "past order")}`;
     default: return name;
   }
+}
+
+/** The best dish from each restaurant found, to show as cards. */
+export function dishCards(data: Record<string, any>): DishCard[] {
+  return data.restaurants.slice(0, 4).map((r: any) => {
+    const d = r.dishes[0];
+    return { id: d.id, name: d.name, price: d.price, rating: d.rating, spice: d.spice_level, vegType: d.veg_type, eta: d.eta_minutes, restaurant: r.name };
+  });
 }
 
 /**

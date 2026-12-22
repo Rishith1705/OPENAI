@@ -57,5 +57,6 @@ Every path to an order goes through the same services and the same guardrails. G
 - Outside assistants decide for themselves when to call `place_order`. The server guarantees a valid preview, and a second confirmation above ₹2,000, but not that a person read it.
 - Allergen safety is only as good as the dataset's labels. Fish is inferred from dish names. Other unlabelled allergens are reported to the user as unverifiable.
 - The clear-yes check is a word list in English and Hinglish. An unusual way of agreeing makes Genie ask again, which is the safe direction.
+- Weather comes from open-meteo.com. Only the city centre is sent, never a user's address, and the result is kept for 30 minutes. If it fails, suggestions work without it.
 - Rate limits, resting models and the one-message-at-a-time rule are held in memory, so they are correct for one server instance only.
 - Distance is a straight line at 25 km/h, and there are no payments, fees or taxes.
