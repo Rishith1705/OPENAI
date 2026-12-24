@@ -46,7 +46,7 @@ export function Route({ order }: { order: Order }) {
       <ol aria-label="Order progress">
         {STAGES.map(([key, label], i) => <li key={key} className={i <= reached ? "done" : ""} aria-current={i === reached ? "step" : undefined}>{label}</li>)}
       </ol>
-      {moving && arrives > now && <p className="muted">Arrives in about {minutes} min</p>}
+      {moving && arrives > now && <p className="muted">Arrives in about {minutes} min. Delivery is simulated and sped up for this demo.</p>}
     </div>
   );
 }

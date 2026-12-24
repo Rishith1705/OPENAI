@@ -11,8 +11,13 @@ export type ToolOutcome = { name: string; args: Record<string, unknown>; ok: boo
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** One readable line per tool call, for the trace in the chat. */
-function summarize(name: string, args: Record<string, any>, ok: boolean, data: Record<string, any>): string {
-  if (!ok) return data.error?.message ?? "That did not work";
+const RULE_CODES = /BLOCKED|NOT_ALLOWED|CONFIRMATION|OUT_OF_DELIVERY_AREA|RESTAURANT_CLOSED|QUANTITY_TOO_LARGE/;
+
+function summarize(name: string, args: Record<string, any>, ok: boolean, data: Record<string, any>, shown?: string): string {
+  if (!ok) {
+    const { code = "", message = "That did not work" } = data.error ?? {};
+    return `${RULE_CODES.test(code) ? "Blocked" : "Did not work"}: ${shown ?? message}`;
+  }
   switch (name) {
     case "search_restaurants": {
       const about = [
@@ -49,7 +54,8 @@ export function dishCards(data: Record<string, any>): DishCard[] {
  * `before` may veto a call or change its arguments. `after` sees every result.
  */
 export async function connectTools(db: Db, user: AuthedUser, hooks: {
-  before: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown> | { refuse: string }>;
+  /** A refusal carries a note for the model and a shorter one for the person. */
+  before: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown> | { refuse: string; shown: string }>;
   after: (outcome: ToolOutcome) => Record<string, unknown> | undefined;
 }) {
   const server = createMcpServer(db, user);
@@ -74,7 +80,8 @@ export async function connectTools(db: Db, user: AuthedUser, hooks: {
         try { data = JSON.parse(text); } catch { data = { error: { code: "INVALID_ARGUMENTS", message: text } }; }
       }
     }
-    const note = hooks.after({ name, args, ok, data, summary: summarize(name, args, ok, data) });
+    const shown = typeof args.shown === "string" ? args.shown : undefined;
+    const note = hooks.after({ name, args, ok, data, summary: summarize(name, args, ok, data, shown) });
     return note ? { ...data, ...note } : data;
   };
 

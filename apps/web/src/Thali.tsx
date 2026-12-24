@@ -34,7 +34,8 @@ export function Thali({ avoid, onAvoid }: { avoid: string[]; onAvoid: (avoid: st
           );
         })}
       </svg>
-      <div className="avoid" role="group" aria-label="Try an allergy">
+      <p className="ask-avoid">Tap what you can’t eat:</p>
+      <div className="avoid" role="group" aria-label="What you can’t eat">
         {TRY.map(([key, label]) => (
           <button key={key} type="button" aria-pressed={avoid.includes(key)}
             onClick={() => onAvoid(avoid.includes(key) ? avoid.filter((a) => a !== key) : [...avoid, key])}>No {label}</button>

@@ -5,6 +5,8 @@ import { DishArt } from "./DishArt.tsx";
 import { defaultProfile, useProfile } from "./ProfileForm.tsx";
 import { Thali } from "./Thali.tsx";
 
+const DIET_WORDS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-vegetarian" };
+
 export function Welcome({ onReady }: { onReady: (demo?: Demo) => void }) {
   const [mode, setMode] = useState<"signup" | "login">("signup");
   const [problem, setProblem] = useState("");
@@ -28,6 +30,8 @@ export function Welcome({ onReady }: { onReady: (demo?: Demo) => void }) {
     const { name, email, password } = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
     void (mode === "login" ? enter("/auth/login", { email, password }) : enter("/auth/signup", { name, email, password, profile: profile.value() }));
   }
+  const start = profile.value();
+  const startsAs = `${DIET_WORDS[start.diet]} in ${start.city}${start.allergens.length ? `, no ${start.allergens.join(", ").replaceAll("_", " ")}` : ""}`;
   const show = (next: "signup" | "login") => { setMode(next); account.current?.scrollIntoView({ block: "start" }); };
 
   return (
@@ -45,7 +49,7 @@ export function Welcome({ onReady }: { onReady: (demo?: Demo) => void }) {
               <button className="bright" disabled={busy} onClick={() => enter("/eval/token", profile.value())}>Start ordering</button>
               <button className="ghost" onClick={() => show("signup")}>Set up my profile</button>
             </div>
-            <p className="small">No account needed. This is a demo, so no real food or money is involved.</p>
+            <p className="small">You start as: <strong>{startsAs}</strong>. Change it with the thali, or in “Set up my profile”. No account needed, and no real food or money is involved.</p>
           </div>
           <Thali avoid={profile.avoiding} onAvoid={profile.avoid} />
         </div>

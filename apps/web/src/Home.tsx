@@ -92,6 +92,7 @@ export function Home({ me, demo, onProfile, onSignOut }: { me: Me; demo?: Demo; 
           <strong>{me.profile.diet === "nonveg" ? "Non-veg" : me.profile.diet}</strong>
           {me.profile.allergens.length > 0 && <span>no {me.profile.allergens.join(", ").replaceAll("_", " ")}</span>}
           <span>{me.profile.city}</span>
+          <em>Edit</em>
         </button>
         <button className="cart-toggle" aria-expanded={showCart} onClick={() => setShowCart(!showCart)}>Cart{count > 0 && ` (${count})`}</button>
         <button className="quiet" onClick={onSignOut}>Log out</button>

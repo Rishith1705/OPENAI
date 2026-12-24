@@ -24,12 +24,13 @@ export function Safety({ chat }: { chat: ChatState }) {
         </svg>
         <p aria-live="polite"><strong>{title}</strong><small>{detail}</small></p>
       </div>
+      <h2>Rules the server enforces</h2>
       <dl>
         <div><dt>Diet</dt><dd>{DIET[rules.diet]}</dd></div>
-        <div><dt>Avoiding</dt><dd>{rules.allergens.length ? rules.allergens.join(", ").replaceAll("_", " ") : "Nothing set"}</dd></div>
-        <div><dt>Limit for this order</dt><dd>{rules.limit ? `₹${rules.limit}` : "None given"}</dd></div>
-        {hidden && <div><dt>Hidden in the last search</dt><dd>{hidden.allergen + hidden.diet === 0 ? "No dishes"
-          : [hidden.allergen > 0 && `${dishes(hidden.allergen)} for allergies`, hidden.diet > 0 && `${dishes(hidden.diet)} for diet`].filter(Boolean).join(", ")}</dd></div>}
+        <div><dt>Allergies</dt><dd>{rules.allergens.length ? `No ${rules.allergens.join(", ").replaceAll("_", " ")}` : "None"}</dd></div>
+        <div><dt>Spending limit</dt><dd>{rules.limit ? `₹${rules.limit} for this order` : "None"}</dd></div>
+        {hidden && <div><dt>Removed from the last search</dt><dd>{hidden.allergen + hidden.diet === 0 ? "Nothing"
+          : [hidden.diet > 0 && `${dishes(hidden.diet)} (diet)`, hidden.allergen > 0 && `${dishes(hidden.allergen)} (allergies)`].filter(Boolean).join(", ")}</dd></div>}
       </dl>
     </section>
   );

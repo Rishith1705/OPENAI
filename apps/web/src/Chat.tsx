@@ -11,8 +11,9 @@ function Trace({ tools, working }: { tools: ToolNote[]; working?: boolean }) {
   if (!tools.length) return null;
   return (
     <ol className="trace" aria-label="What Genie did">
+      <li className="trace-title">What Genie did <span>(MCP tool calls)</span></li>
       {tools.map((tool, i) => (
-        <li key={i} className={tool.ok ? "" : "blocked"}>{tool.summary} <code>{tool.name}</code></li>
+        <li key={i} className={tool.ok ? "" : "blocked"}>{tool.summary} <code title="MCP tool">{tool.name}</code></li>
       ))}
       {working && <li className="muted">Working…</li>}
     </ol>
@@ -28,6 +29,7 @@ function PreviewCard({ preview, second, active, onYes }: { preview: Preview; sec
       <p className="total"><span>Total</span><strong>₹{preview.total}</strong></p>
       <p className="muted">About {preview.eta_minutes} min to {preview.deliver_to}</p>
       {second && <p className="warn">This is above ₹2,000, so nothing is ordered until you confirm again.</p>}
+      {!second && <p className="muted">Nothing is ordered until you say yes.</p>}
       {!second && preview.over_budget && <p className="warn">Over your usual ₹{preview.budget} budget.</p>}
       {active && <button className="primary" onClick={onYes}>{second ? `Yes, order for ₹${preview.total}` : "Yes, place the order"}</button>}
     </section>
@@ -148,6 +150,7 @@ export function Chat({ note, name, profile, cart, demo, request, onCart, onState
         {log.length === 0 && (
           <div className="empty">
             <h1>{name === "Eval user" ? "What would you like to eat?" : `What would you like to eat, ${name.split(" ")[0]}?`}</h1>
+            <p>Type or speak what you feel like. Genie shows you the order before anything is placed.</p>
             {suggested && <p className="muted now">{suggested.time[0]!.toUpperCase() + suggested.time.slice(1)} in {profile.city}{suggested.weather && `, ${suggested.weather.celsius}°C outside`}</p>}
             <div className="ideas">{suggested?.ideas.map((idea) => (
               <button key={idea} onClick={() => send(idea)}><DishArt name={idea} size={56} /><span>{idea}</span></button>

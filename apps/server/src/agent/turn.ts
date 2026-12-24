@@ -118,11 +118,12 @@ export async function runTurn({ db, user, text, models, emit, signal, now = new 
       if (name === "preview_order" && limit) {
         const { total } = await viewCart(db, eater);
         if (total > limit) {
-          return { refuse: `The cart is ₹${total} but the user's limit is ₹${limit}. Find something within the limit, or remove the dish, tell the user the lowest price you found and ask whether to go above it.` };
+          return { refuse: `The cart is ₹${total} but the user's limit is ₹${limit}. Find something within the limit, or remove the dish, tell the user the lowest price you found and ask whether to go above it.`,
+            shown: `the cart is ₹${total}, over your ₹${limit} limit` };
         }
       }
       if (name !== "place_order") return args;
-      if (!approved) return { refuse: "The user has not said yes to a preview yet. Show the preview and wait for their reply." };
+      if (!approved) return { refuse: "The user has not said yes to a preview yet. Show the preview and wait for their reply.", shown: "you have not said yes to a preview yet" };
       const confirmation_id = approved;
       approved = undefined;
       return { confirmation_id };

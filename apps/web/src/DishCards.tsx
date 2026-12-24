@@ -24,6 +24,7 @@ export function DishCards({ dishes, cart, active, onCart }: { dishes: DishCard[]
 
   return (
     <div className="found">
+      {active && <p className="muted">Found for you. Add one yourself, or tell Genie which you like.</p>}
       <ul className="dishes">
         {dishes.map((dish) => {
           const inCart = cart?.items.find((i) => i.dishId === dish.id)?.quantity;
