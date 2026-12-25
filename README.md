@@ -14,7 +14,7 @@ Order food by saying what you feel like. Twiggy is a food delivery app in 6 Indi
 - Genie: open the base URL. Log in with a test account below, or press "Start ordering" to get a fresh test user.
 - MCP endpoint: `https://twiggy-genie-t95x.onrender.com/mcp`
 
-Use these in place of `http://localhost:3000` in the examples below. The server runs on a free plan that sleeps when idle, so the first request after a break can take up to a minute.
+Use these in place of `http://localhost:3000` in the examples below. The server runs on Render's free plan, which sleeps after 15 minutes without a request. [A scheduled GitHub Action](.github/workflows/keep-awake.yml) requests the health check every 5 minutes to keep it awake.
 
 `npm run check:live -- https://twiggy-genie-t95x.onrender.com` places and cancels a real test order there and checks the safety rules.
 
