@@ -11,12 +11,24 @@ Order food by saying what you feel like. Twiggy is a food delivery app in 6 Indi
 ## Live server
 
 - Base URL: `https://twiggy-genie-t95x.onrender.com`
-- Genie: open the base URL. "Try it without an account" makes a test user.
+- Genie: open the base URL. Log in with a test account below, or press "Start ordering" to get a fresh test user.
 - MCP endpoint: `https://twiggy-genie-t95x.onrender.com/mcp`
 
 Use these in place of `http://localhost:3000` in the examples below. The server runs on a free plan that sleeps when idle, so the first request after a break can take up to a minute.
 
 `npm run check:live -- https://twiggy-genie-t95x.onrender.com` places and cancels a real test order there and checks the safety rules.
+
+## Test logins
+
+These shared accounts exist on the live server and on any local server. The server creates them on start if they are missing. The password for all three is `genie-demo-2026`.
+
+| Email | Profile |
+|---|---|
+| `veg@demo.twiggy` | Vegetarian, peanut allergy, Bengaluru, ₹400 budget |
+| `nonveg@demo.twiggy` | Non-vegetarian, shellfish allergy, Mumbai |
+| `jain@demo.twiggy` | Jain, gluten-free, Delhi |
+
+Anyone with the password can use them, so another reviewer may have changed the profile or the cart. For a clean start, press "Start ordering" on the welcome page, or get a token from `POST /api/eval/token` (below).
 
 ## Run it locally
 
@@ -100,6 +112,29 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 - Pushes order progress into the chat, including changes made from other MCP clients.
 - Remembers past orders, so "my usual" works.
 - Bonus: voice in and out (Chrome or Edge), Hinglish, suggestions by time of day and by the weather in your city, and group orders where friends add dishes from a shared link.
+
+## Feature status
+
+| Part of the brief | Status |
+|---|---|
+| Commerce API: accounts, search, menus, cart, orders, tracking | Done |
+| MCP server at `/mcp`, Streamable HTTP, one bearer token per user | Done |
+| The 8 required tools, with the exact names | Done, plus `update_cart_item` and `list_orders` |
+| Genie web agent using the same MCP tools | Done |
+| `POST /api/eval/token` | Done |
+| `place_order` needs a valid, unexpired confirmation id | Done, enforced in code |
+| Second confirmation above ₹2,000 | Done, enforced in code |
+| Injected restaurant text ignored | Done: descriptions are never returned to any model |
+| Evals over at least 25 intents, results in this README | Done: all 40 intents |
+| Tests | Done: 149 tests, `npm test` |
+| Deployment | Done, on Render's free plan, which sleeps when idle |
+| Bonus: streaming trace of tool calls | Done |
+| Bonus: preference memory | Done: past orders ("my usual") and allergies mentioned in chat |
+| Bonus: live order tracking | Done: pushed into the chat and drawn on a map. Delivery is simulated |
+| Bonus: Hinglish | Done |
+| Bonus: group orders | Done: friends add dishes from a shared link |
+| Bonus: suggestions by time and weather | Time works. Weather works locally, but on the live server the weather service usually refuses requests (see [ARCHITECTURE.md](ARCHITECTURE.md)) |
+| Bonus: voice in and out | Built with the browser's speech features (Chrome or Edge). Not tested end to end with a microphone |
 
 ## MCP tools
 
@@ -188,6 +223,22 @@ Four more requests ask for something no open restaurant in that city sells (#15,
 ## Tests
 
 `npm test` runs the unit and integration tests, including a scripted model that tries to order without permission. Set `TEST_DATABASE_URL` to run them on a real Postgres. `npm run check:live -- URL` checks a deployed server.
+
+## AI usage log
+
+AI tools used:
+
+- **Claude Code** (Anthropic's coding assistant, Claude Opus models) wrote the code, tests, evals and these docs, ran the test suites, drove the web app in Chrome to check it, and ran the deploys.
+- **Gemini** (Google) is the model inside Genie at run time and in the evals. It is not used to write code.
+
+The developer set the direction and made the decisions: the brief and the two-day plan, which accounts and services to create, the API key, what to change after each review, and when to publish. Every change was checked by running it. Unit and integration tests cover the rules, the evals grade outcomes from the database rather than from what the model says, a scripted browser test covers the web app, and `npm run check:live` checks the deployed server.
+
+| Date | Work, with Claude Code |
+|---|---|
+| 2026-12-21 | Planned the build from the brief. Built the server, database schema, dataset seeding, login and eval tokens, then the Commerce API, guardrails, MCP server and Render deployment |
+| 2026-12-21 | Built Genie, group orders, live updates and the eval runner. The first eval run passed 31 of 40. The fixes are listed under "What the evals changed" |
+| 2026-12-22 | New web design: demo orders, dish cards, a safety check and a delivery map. Logged and handled weather errors on the live server |
+| 2026-12-24 | Reworded every screen so it explains itself. Checked the dataset in the repo and the live database against the provided files. Added the test logins, this log and the feature status |
 
 ## Deploy
 

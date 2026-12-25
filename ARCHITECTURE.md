@@ -19,7 +19,7 @@
 
 Every path to an order goes through the same services and the same guardrails. Genie has no private shortcut: it is an MCP client like any other.
 
-## Decisions
+## Decisions and trade-offs
 
 **The confirmation id lives in code and in the database, not in the prompt.** A prompt is a request that a model can forget or be talked out of. `place_order` checks a stored row: it must belong to this user, be unused, be younger than 10 minutes, and match the current cart version and total. A cart row lock makes simultaneous calls safe, and a unique constraint allows one order per confirmation. Any change to the cart or profile raises the cart version, which makes older confirmations useless. Prices, diet, allergens and opening status are checked again at that moment.
 
@@ -52,7 +52,7 @@ Every path to an order goes through the same services and the same guardrails. G
 | `conversations` | Genie's chat, kept on the server so a client cannot forge an approval |
 | `group_carts`, `group_items` | Shared links and who added what |
 
-## Known limits
+## Known limits (the cost of these trade-offs)
 
 - Outside assistants decide for themselves when to call `place_order`. The server guarantees a valid preview, and a second confirmation above ₹2,000, but not that a person read it.
 - Allergen safety is only as good as the dataset's labels. Fish is inferred from dish names. Other unlabelled allergens are reported to the user as unverifiable.

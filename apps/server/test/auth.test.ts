@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
 import type { DbHandle } from "../src/db/client.ts";
 import { users } from "../src/db/schema.ts";
+import { DEMO_PASSWORD, DEMO_USERS, ensureDemoUsers } from "../src/demo-users.ts";
 import { openTestDb } from "./helpers.ts";
 
 let handle: DbHandle;
@@ -97,4 +98,16 @@ test("bad input gives a clear 400", async () => {
   const broken = await request(app).post("/api/eval/token").set("Content-Type", "application/json").send("{oops");
   expect(broken.status).toBe(400);
   expect((await request(app).post("/api/eval/token")).status).toBe(400);
+});
+
+test("demo accounts are created once and can log in", async () => {
+  await ensureDemoUsers(handle.db);
+  await ensureDemoUsers(handle.db);
+  for (const demo of DEMO_USERS) {
+    const res = await login(demo.email, DEMO_PASSWORD);
+    expect(res.status).toBe(200);
+    expect((await me(res.body.token)).body.profile).toMatchObject({ diet: demo.profile.diet, city: demo.profile.city });
+  }
+  const rows = await handle.db.select().from(users).where(eq(users.email, DEMO_USERS[0].email));
+  expect(rows).toHaveLength(1);
 });
