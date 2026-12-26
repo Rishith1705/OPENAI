@@ -24,6 +24,8 @@ const schema = z.object({
   MODEL_MAX_WAIT_SECONDS: z.coerce.number().min(0).default(20),
   /** Simulated minutes per real minute for order progress. At 10, a 40-minute delivery takes 4 minutes. */
   ORDER_SIM_SPEED: z.coerce.number().positive().default(10),
+  /** Render sets this to the public URL. The server requests it now and then so the free plan never sleeps. */
+  RENDER_EXTERNAL_URL: z.string().optional().transform((v) => v || undefined),
 });
 
 export const env = schema.parse(process.env);

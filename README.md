@@ -14,7 +14,7 @@ Order food by saying what you feel like. Twiggy is a food delivery app in 6 Indi
 - Genie: open the base URL. Log in with a test account below, or press "Start ordering" to get a fresh test user.
 - MCP endpoint: `https://twiggy-genie-t95x.onrender.com/mcp`
 
-Use these in place of `http://localhost:3000` in the examples below. The server runs on Render's free plan, which sleeps after 15 minutes without a request. [A scheduled GitHub Action](.github/workflows/keep-awake.yml) requests the health check every 5 minutes to keep it awake.
+Use these in place of `http://localhost:3000` in the examples below. The server runs on Render's free plan, which sleeps after 15 minutes without a request. To prevent that, the server requests its own public health check every 10 minutes ([keep-awake.ts](apps/server/src/keep-awake.ts)), and [a scheduled GitHub Action](.github/workflows/keep-awake.yml) wakes it if it ever does fall asleep.
 
 `npm run check:live -- https://twiggy-genie-t95x.onrender.com` places and cancels a real test order there and checks the safety rules.
 
@@ -126,7 +126,7 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 | Second confirmation above ₹2,000 | Done, enforced in code |
 | Injected restaurant text ignored | Done: descriptions are never returned to any model |
 | Evals over at least 25 intents, results in this README | Done: all 40 intents |
-| Tests | Done: 149 tests, `npm test` |
+| Tests | Done: 151 tests, `npm test` |
 | Deployment | Done, on Render's free plan, which sleeps when idle |
 | Bonus: streaming trace of tool calls | Done |
 | Bonus: preference memory | Done: past orders ("my usual") and allergies mentioned in chat |
